@@ -33,7 +33,7 @@ Targets 6 and 8 were no-ops in all five cases (6 → 6, ΔE 0), as expected when
 
 ## Automated checks
 
-- `backend`: 59 tests passing (`pytest --basetemp=.pytest-basetemp`), covering measurement, palette properties (count, geometry invariance, determinism, idempotence, alpha preservation, strict mode, transparent stops, line default fill), assurance order, provenance allow-list, sanitizer fixed point, client/server allow-list agreement, external `url(...)` targets, generation certificate and export metadata.
+- `backend`: 59 tests passing, covering measurement, palette properties (count, geometry invariance, determinism, idempotence, alpha preservation, strict mode, transparent stops, line default fill), assurance order, provenance allow-list, sanitizer fixed point, client/server allow-list agreement, external `url(...)` targets, generation certificate and export metadata. Final run used the uv project environment with `-c backend/pyproject.toml`, an explicit `backend/tests` path and `--basetemp=backend/.pytest-basetemp`; the default shell Python has no `pytest` installed.
 - `frontend`: 26 tests passing (`npm test -- --run`), `npm run lint` clean, `npm run build` successful.
 
 ## Independent review cycle (2026-12-02)
@@ -50,7 +50,14 @@ A fresh reviewer saw only the committed diff and the cycle-2 acceptance criteria
 
 **Derived:** the published palette count and the certificate now come from the same visibility rules on all tested paths; no count claim is made from a value the measurer would ignore.
 
+## UI/UX re-audit (2026-12-02)
+
+A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 11 P1, 7 P2, 4 P3). The user chose all 26. After the grouped fixes, the re-audit is **85/100**, with open P0 **0** and open P1 **0**. The complete scorecard, per-finding fixes and measured OKLCH→sRGB→WCAG contrast table are in `docs/product/UI-UX-AUDIT.md`.
+
+**Observed after the fix:** light primary CTA text improved from 2.47:1 to 5.64:1, dark primary CTA text from 11.08:1 to 7.81:1, light warning text from 3.65:1 to 4.66:1, light control border from 1.43:1 to 3.71:1 and dark control border from 1.23:1 to 3.29:1. All exceed their 4.5:1 text or 3:1 non-text thresholds. Frontend 26/26 tests, lint and production build remained clean; backend 59/59 tests remained clean.
+
 ## Still unknown
 
 - Model-level colour fidelity after enforcement for real providers. **Observed 2026-12-02:** a live generation with `qwen/qwen3.8-omni-flash:free` was rejected with HTTP 429 `free_token_quota_exceeded` before producing output, so no real-provider certificate exists. Only the deterministic mock provider was exercised over live HTTP. Switching to a paid model would require explicit approval and was not done.
 - Whether users prefer `max` or `exact` as the default once the control is exposed; the product keeps `unlimited` as the compatibility-preserving default.
+- UI rendering at 320/375/768/1024/1280/1536px, optical icon centering, screen-reader output, measured 60-30-10 area distribution and a visual diff of light/dark button states. The UI re-audit score is code/token-derived, not a rendered-capture certification.

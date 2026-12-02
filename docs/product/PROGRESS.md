@@ -91,5 +91,16 @@ Run the independent review over the committed diff, then verify with a real mult
 - **Live multimodal verification (blocked, not failed product test):** a real generation with `qwen/qwen3.8-omni-flash:free` returned HTTP 429 `free_token_quota_exceeded` ("You've reached today's free-model token quota"). No certificate was produced because the provider never returned output. Other free models were not tried; switching to a paid model would be a new cost and was not done. Real-provider palette fidelity remains **UNVERIFIED**.
 - **Still unverified:** desktop GUI launch and screen-reader check, Docker Compose with a running daemon, and real-provider colour fidelity. APP-019, APP-023 and APP-025 remain proposed.
 
-## Exact next step (current)
+## Exact next step (at review close)
 Wait for the free-model quota to reset (or get explicit approval to use a paid endpoint), then rerun the constrained generation against a real vision model and inspect the certificate, export metadata and palette warning. After that, exercise the Electron GUI and Docker Compose if those environments become available. No code change is pending; no publish or deploy has been attempted.
+
+## UI/UX all-findings cycle (2026-12-02, current session)
+
+- **User decision:** apply all 26 findings from `docs/product/UI-UX-AUDIT.md` (4 P0, 11 P1, 7 P2, 4 P3), not just P0/P1.
+- **Outcome (derived):** re-audit score **85/100**, up from 53/100; open P0 **0**, open P1 **0**. Full before/after scorecard, measured OKLCH→WCAG contrast table and remaining `UNVERIFIED` items are in the audit document.
+- **Committed work:** `0e00e49` (tokens/typography/favicon), `1535339` (dialog focus and shell semantics), `90a32b3` (control states and top-bar responsiveness), `593aa0c` (pane density, icons and numeric typography), `2dea490` (audit record). Branch `modernize/2026-12-02` remains clean.
+- **Observed verification on the final committed tree:** frontend **26 passed**, lint clean, production build successful (index 235.59 kB / 72.73 kB gzip; CodeMirror lazy chunk 444.72 kB). Backend **59 passed** using the project uv environment with an explicit config and test path; the default shell Python had no `pytest`, and the generated `uv.lock` from the check was removed so it is not an unrequested source change.
+- **Still unverified:** rendered viewports at 320/375/768/1024/1280/1536px, optical icon centering, screen-reader output, measured 60-30-10 distribution, visual diff of light/dark button states, real-provider generation, desktop GUI launch and Docker Compose.
+
+## Exact next step (current)
+Render the UI at the six recorded viewports with a screen reader available to close the remaining audit gaps. The code changes for all 26 findings are committed and the automated suites are green; the other outstanding checks are environment-limited (real-provider quota, GUI and Docker daemon).

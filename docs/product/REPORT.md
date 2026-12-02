@@ -76,6 +76,8 @@ No P0 finding is open. No bug was closed without a test and a full-suite rerun.
 
 Advanced settings expose colour-count mode, target, transparency counting and optimisation preset. The right sidebar shows measured certificate values including palette ΔE and warnings. Manual edits now clear the certificate instead of showing pre-edit counts. Accessibility is code-verified on every export profile; a manual screen-reader session remains unverified.
 
+A full UI/UX audit was then run on the actual source and tokens. It scored **53/100** with 26 findings (4 P0, 11 P1, 7 P2, 4 P3). The user chose to apply all 26. The fixes rebuilt the colour system around `oklch(0.60 0.16 168)`, moved the body to 16px with a six-step type scale, split Inter and JetBrains Mono by role, hardened the top bar, tab strip and settings dialog at narrow widths, added dialog focus trapping/restoration, two-step provider deletion, keyboard export-menu navigation, tab ARIA semantics, drawer scrims, pressed states and larger icon hit areas, and added a favicon. The re-audit is **85/100** with zero open P0 or P1; see `docs/product/UI-UX-AUDIT.md` for the complete scorecard and measured contrast table.
+
 ## 8. Architecture and dependencies
 
 The generation path now runs optimise → palette → accessibility → provenance → measure. The certificate reports the published bytes, not the request. No framework or runtime was upgraded; no new dependency was added in this cycle.
@@ -83,7 +85,7 @@ The generation path now runs optimise → palette → accessibility → provenan
 ## 9. Verification
 
 - Baseline at cycle start: backend 32, frontend 19.
-- Final observed: **backend 59 passed** (`pytest --basetemp=.pytest-basetemp`), **frontend 26 passed** (`npm test -- --run`), `npm run lint` clean, `npm run build` successful (index 232.80 kB / 71.88 kB gzip; CodeMirror chunk 444.72 kB).
+- Final observed on the committed tree: **backend 59 passed** (uv project environment, explicit `-c backend/pyproject.toml` and `backend/tests` path, `--basetemp=backend/.pytest-basetemp`), **frontend 26 passed** (`npm test -- --run`), `npm run lint` clean, `npm run build` successful (index 235.59 kB / 72.73 kB gzip; CodeMirror chunk 444.72 kB).
 - Live HTTP with mock provider: completed generation, certificate `vector-studio/artifact/1`, requested 3 / `after_opaque` 3, `colors.opaque == palette.after_opaque`, accessible semantics present, provenance and certificate embedded, no credential material in export.
 - Live real provider: blocked by HTTP 429 free-token quota; no output and therefore no certificate. **UNVERIFIED**, not a pass.
 - Docker daemon and GUI launch: **UNVERIFIED** in this session.
@@ -94,4 +96,4 @@ The product cannot currently demonstrate real-provider colour fidelity until quo
 
 ## 11. Rollback and next steps
 
-Branch `modernize/2026-12-02`, base `6141c24`. Cycle commits: `fb3bc53` (artifact contract) and `c2786bc` (review fixes). Roll back with `git revert c2786bc fb3bc53`; no data migration or production change was made. Next priorities: (1) rerun real-provider generation after quota reset, (2) APP-025 benchmark harness, (3) desktop GUI check, (4) Docker Compose check, (5) APP-019 undo/redo if user evidence supports it.
+Branch `modernize/2026-12-02`, base `6141c24`. Artifact-contract commits: `fb3bc53` (artifact contract), `972ab8e` (report/state), `c2786bc` (review fixes). UI/UX commits: `0e00e49` (tokens/typography/favicon), `1535339` (dialog focus and shell semantics), `90a32b3` (control states and top-bar responsiveness), `593aa0c` (pane density, icons and numeric typography), `2dea490` (audit record). Roll back the UI work with `git revert 2dea490 593aa0c 90a32b3 1535339 0e00e49`; no data migration or production change was made. Next priorities: (1) close the six-viewport and screen-reader checks, (2) rerun real-provider generation after quota reset, (3) APP-025 benchmark harness, (4) desktop GUI check, (5) Docker Compose check, (6) APP-019 undo/redo if user evidence supports it.
