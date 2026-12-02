@@ -1,0 +1,400 @@
+"""Versioned REST + SSE API."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
+
+from app.config import settings
+from app.core.errors import NotFoundError, ValidationError
+from app.core.events import Event
+from app.core.jobs import cancel_job, get_broker, has_broker, start_job
+from app.core.ids import new_id
+from app.db import repository as repo
+from app.engines.exporting import build_export
+from app.engines.fidelity import compare
+from app.engines.ingestion import ingest_image
+from app.engines.optimization import optimize
+from app.engines.preprocessing import preprocess_image
+from app.engines.providers.registry import create_provider, provider_types
+from app.engines.replay import build_replay
+from app.engines.scene import heuristic_plan
+from app.engines.semantic import build_scene_tree
+from app.engines.validation import validate_svg
+from app.models.schemas import (
+    CompareRequest,
+    ExportRequest,
+    GenerationCreate,
+    GenerationOut,
+    ModelInfo,
+    OptimizeRequest,
+    ProjectCreate,
+    ProviderCreate,
+    ProviderTestRequest,
+    ProviderTestResult,
+    ProviderUpdate,
+    ResumeRequest,
+    ValidateRequest,
+)
+
+router = APIRouter(prefix=settings.api_prefix)
+
+
+def _generation_out(row: dict[str, Any]) -> GenerationOut:
+    record = dict(row)
+    for key in ("validation", "settings"):
+        value = record.get(key)
+        if isinstance(value, str):
+            try:
+                record[key] = json.loads(value)
+            except json.JSONDecodeError:
+                record[key] = None
+    return GenerationOut(**record)
+
+
+@router.get("/models", response_model=list[ModelInfo])
+async def models() -> list[ModelInfo]:
+    providers = await repo.list_providers()
+    return [
+        ModelInfo(
+            id=p.id,
+            name=p.name,
+            provider_id=p.id,
+            capabilities=p.capabilities,
+        )
+        for p in providers
+    ]
+
+
+@router.get("/provider-types")
+async def provider_types_route() -> list[str]:
+    return provider_types()
+
+
+@router.post("/providers/test", response_model=ProviderTestResult)
+async def test_provider(payload: ProviderTestRequest) -> ProviderTestResult:
+    provider = create_provider(payload.model_dump())
+    return await provider.test_connection()
+
+
+@router.get("/providers")
+async def list_providers() -> list[dict[str, Any]]:
+    return [p.model_dump(mode="json") for p in await repo.list_providers()]
+
+
+@router.post("/providers", status_code=201)
+async def add_provider(payload: ProviderCreate) -> dict[str, Any]:
+    data = payload.model_dump(mode="json")
+    adapter = create_provider(data)
+    if data["type"] != "mock":
+        adapter.validate_url()
+    if not data.get("capabilities"):
+        data["capabilities"] = adapter.capabilities().model_dump(mode="json")
+    return (await repo.create_provider(data)).model_dump(mode="json")
+
+
+@router.patch("/providers/{provider_id}")
+async def edit_provider(provider_id: str, payload: ProviderUpdate) -> dict[str, Any]:
+    changes = payload.model_dump(mode="json", exclude_unset=True)
+    if "api_key" in changes and changes["api_key"] is None:
+        changes.pop("api_key")
+    current = await repo.get_provider(provider_id)
+    if current is None:
+        raise NotFoundError("Provider not found")
+    merged = {**current, **changes}
+    adapter = create_provider(merged)
+    if merged["type"] != "mock":
+        adapter.validate_url()
+    if not merged.get("capabilities"):
+        changes["capabilities"] = adapter.capabilities().model_dump(mode="json")
+    updated = await repo.update_provider(provider_id, changes)
+    if updated is None:
+        raise NotFoundError("Provider not found")
+    return updated.model_dump(mode="json")
+
+
+@router.delete("/providers/{provider_id}")
+async def remove_provider(provider_id: str) -> dict[str, bool]:
+    if not await repo.delete_provider(provider_id):
+        raise NotFoundError("Provider not found")
+    return {"deleted": True}
+
+
+@router.post("/projects", status_code=201)
+async def add_project(payload: ProjectCreate) -> dict[str, Any]:
+    return await repo.create_project(payload.title)
+
+
+@router.get("/projects")
+async def list_projects() -> list[dict[str, Any]]:
+    return await repo.list_projects()
+
+
+@router.get("/projects/{project_id}")
+async def get_project(project_id: str) -> dict[str, Any]:
+    project = await repo.get_project(project_id)
+    if project is None:
+        raise NotFoundError("Project not found")
+    return {
+        **project,
+        "images": await repo.list_images(project_id),
+        "generations": await repo.list_generations(project_id),
+    }
+
+
+@router.patch("/projects/{project_id}")
+async def rename_project(project_id: str, payload: ProjectCreate) -> dict[str, Any]:
+    project = await repo.update_project(project_id, payload.title)
+    if project is None:
+        raise NotFoundError("Project not found")
+    return project
+
+
+@router.delete("/projects/{project_id}")
+async def remove_project(project_id: str) -> dict[str, bool]:
+    if not await repo.delete_project(project_id):
+        raise NotFoundError("Project not found")
+    return {"deleted": True}
+
+
+@router.post("/images", status_code=201)
+async def upload_image(
+    project_id: str = Form(...), file: UploadFile = File(...)
+) -> dict[str, Any]:
+    if await repo.get_project(project_id) is None:
+        raise NotFoundError("Project not found")
+    data = await file.read()
+    ingested = ingest_image(data, file.filename or "upload")
+    image_id = new_id("img")
+    target_dir = settings.images_dir / image_id
+    target_dir.mkdir(parents=True, exist_ok=True)
+    original_path = target_dir / f"original.{ingested.extension}"
+    original_path.write_bytes(ingested.data)
+    record = await repo.create_image(
+        {
+            "id": image_id,
+            "project_id": project_id,
+            "filename": ingested.filename,
+            "path": str(original_path),
+            "mime": ingested.mime,
+            "size": len(ingested.data),
+            "width": ingested.width,
+            "height": ingested.height,
+        }
+    )
+    return record
+
+
+@router.get("/images/{image_id}")
+async def get_image(image_id: str) -> dict[str, Any]:
+    image = await repo.get_image(image_id)
+    if image is None:
+        raise NotFoundError("Image not found")
+    return image
+
+
+@router.get("/images/{image_id}/file")
+async def image_file(image_id: str) -> FileResponse:
+    image = await repo.get_image(image_id)
+    if image is None:
+        raise NotFoundError("Image not found")
+    return FileResponse(image["path"], media_type=image["mime"])
+
+
+@router.post("/images/{image_id}/preprocess")
+async def preprocess(image_id: str, profile: str = "reference") -> dict[str, Any]:
+    image = await repo.get_image(image_id)
+    if image is None:
+        raise NotFoundError("Image not found")
+    with open(image["path"], "rb") as handle:
+        data = handle.read()
+    ingested = ingest_image(data, image["filename"])
+    result = preprocess_image(ingested, image_id, profile)
+    await repo.set_image_transform(image_id, result.metadata.model_dump())
+    return {
+        "metadata": result.metadata.model_dump(),
+        "previewDataUrl": result.preview_data_url,
+    }
+
+
+@router.post("/generations", status_code=201, response_model=GenerationOut)
+async def create_generation(payload: GenerationCreate) -> GenerationOut:
+    if await repo.get_project(payload.project_id) is None:
+        raise NotFoundError("Project not found")
+    if await repo.get_image(payload.image_id) is None:
+        raise NotFoundError("Image not found")
+    provider_record = await repo.get_provider(payload.provider_id)
+    if provider_record is None:
+        raise NotFoundError("Provider not found")
+    if not create_provider(provider_record).capabilities().image_input:
+        raise ValidationError("Selected provider does not accept image input")
+    generation_id = new_id("gen")
+    record = await repo.create_generation(
+        {
+            "id": generation_id,
+            "project_id": payload.project_id,
+            "image_id": payload.image_id,
+            "provider_id": payload.provider_id,
+            "status": "queued",
+            "mode": payload.settings.mode,
+            "settings": payload.settings.model_dump(mode="json"),
+        }
+    )
+    await repo.update_generation(generation_id, {"status": "queued"})
+    start_job(generation_id)
+    return _generation_out(record)
+
+
+@router.get("/generations/{generation_id}", response_model=GenerationOut)
+async def get_generation(generation_id: str) -> GenerationOut:
+    generation = await repo.get_generation(generation_id)
+    if generation is None:
+        raise NotFoundError("Generation not found")
+    return _generation_out(generation)
+
+
+@router.get("/generations")
+async def list_generations(project_id: str | None = None) -> list[dict[str, Any]]:
+    rows = await repo.list_generations(project_id)
+    return [
+        {**row, "settings": json.loads(row.get("settings") or "{}")} for row in rows
+    ]
+
+
+@router.get("/generations/{generation_id}/events")
+async def generation_events(
+    generation_id: str, request: Request, lastEventId: str | None = None
+) -> StreamingResponse:
+    if await repo.get_generation(generation_id) is None:
+        raise NotFoundError("Generation not found")
+    header_seq = request.headers.get("last-event-id")
+    # Native EventSource sends Last-Event-ID on reconnect; prefer it over a
+    # stale query parameter so reconnects resume instead of replaying from 0.
+    raw_seq = header_seq or lastEventId or "0"
+    try:
+        after_seq = max(0, int(raw_seq))
+    except ValueError:
+        after_seq = 0
+
+    async def stream():
+        stored = await repo.get_events(generation_id, after_seq)
+        last_sent = after_seq
+        for item in stored:
+            last_sent = max(last_sent, item["seq"])
+            yield Event(**item).to_sse()
+        if has_broker(generation_id):
+            broker = get_broker(generation_id)
+            async for event in broker.stream(last_sent):
+                if event.type == "heartbeat":
+                    yield ": keepalive\n\n"
+                    continue
+                last_sent = max(last_sent, event.seq)
+                yield event.to_sse()
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get("/generations/{generation_id}/replay")
+async def generation_replay(generation_id: str) -> dict[str, Any]:
+    return build_replay(await repo.get_events(generation_id))
+
+
+@router.post("/generations/{generation_id}/cancel")
+async def cancel_generation(generation_id: str) -> dict[str, bool]:
+    if await repo.get_generation(generation_id) is None:
+        raise NotFoundError("Generation not found")
+    return {"cancelled": cancel_job(generation_id)}
+
+
+@router.post("/generations/{generation_id}/resume", status_code=201)
+async def resume_generation(
+    generation_id: str, payload: ResumeRequest
+) -> GenerationOut:
+    previous = await repo.get_generation(generation_id)
+    if previous is None:
+        raise NotFoundError("Generation not found")
+    candidate = payload.last_valid_svg or previous.get("svg") or previous.get("raw_output") or ""
+    if not candidate:
+        raise ValidationError("No recoverable output is available")
+    new_id_value = new_id("gen")
+    record = await repo.create_generation(
+        {
+            "id": new_id_value,
+            "project_id": previous["project_id"],
+            "image_id": previous["image_id"],
+            "provider_id": previous["provider_id"],
+            "status": "queued",
+            "mode": previous["mode"],
+            "settings": previous["settings"],
+            "raw_output": candidate,
+        }
+    )
+    # persist the seeded buffer before the worker starts
+    await repo.update_generation(
+        new_id_value, {"status": "queued", "raw_output": candidate}
+    )
+    start_job(new_id_value)
+    return _generation_out(record)
+
+
+@router.post("/svg/validate")
+async def validate(payload: ValidateRequest) -> dict[str, Any]:
+    return validate_svg(payload.svg, payload.repair).model_dump(mode="json")
+
+
+@router.post("/svg/repair")
+async def repair(payload: ValidateRequest) -> dict[str, Any]:
+    return validate_svg(payload.svg, repair=True).model_dump(mode="json")
+
+
+@router.post("/svg/optimize")
+async def optimize_route(payload: OptimizeRequest) -> dict[str, Any]:
+    return optimize(payload.svg, payload.preset)
+
+
+@router.post("/svg/compare")
+async def compare_route(payload: CompareRequest) -> dict[str, Any]:
+    return {
+        "metrics": compare(payload.original_data_url, payload.rendered_data_url),
+        "notes": [
+            "Descriptive diagnostics only; these metrics do not establish semantic fidelity."
+        ],
+    }
+
+
+@router.post("/svg/scene")
+async def scene_route(image_id: str) -> dict[str, Any]:
+    image = await repo.get_image(image_id)
+    if image is None:
+        raise NotFoundError("Image not found")
+    transform = image.get("transform")
+    metadata = None
+    if transform:
+        from app.models.schemas import TransformMetadata
+
+        metadata = TransformMetadata(**transform)
+    return heuristic_plan(image["path"], metadata).model_dump(mode="json")
+
+
+@router.post("/svg/layers")
+async def layers_route(payload: ValidateRequest) -> dict[str, Any]:
+    return build_scene_tree(payload.svg)
+
+
+@router.post("/export")
+async def export(payload: ExportRequest) -> dict[str, Any]:
+    try:
+        return build_export(payload.svg, payload.format, payload.project)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc

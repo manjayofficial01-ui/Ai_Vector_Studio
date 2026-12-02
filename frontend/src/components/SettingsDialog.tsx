@@ -1,0 +1,281 @@
+import { useEffect, useState } from 'react';
+import { Check, PlugZap, Plus, Trash2, X } from 'lucide-react';
+import { Button, Field, IconButton, StatusDot } from './ui';
+import { useStudio } from '../store/useStudio';
+import { api } from '../api/client';
+import type { Capabilities, Provider } from '../types';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+}
+
+const EMPTY_FORM = {
+  name: '',
+  type: 'mock' as Provider['type'],
+  base_url: '',
+  model_id: '',
+  api_key: '',
+  timeout_seconds: 120,
+  system_prompt: '',
+  preprocessing_profile: 'reference',
+};
+
+const CAPABILITY_LABELS: Array<[keyof Capabilities, string]> = [
+  ['streaming', 'streaming'],
+  ['continuation', 'continuation'],
+  ['native_svg', 'native SVG'],
+  ['structured_output', 'structured output'],
+  ['temperature', 'temperature'],
+  ['seed', 'seed'],
+  ['mock', 'mock'],
+];
+
+export function SettingsDialog({ open, onClose }: Props) {
+  const { providers, setProviders, providerId, setProviderId, notify } = useStudio();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string; capabilities?: Capabilities } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      void api.listProviders().then(setProviders).catch((error) => notify('error', (error as Error).message));
+    }
+  }, [open, setProviders, notify]);
+
+  if (!open) return null;
+
+  const choose = (provider: Provider) => {
+    setEditing(provider.id);
+    setForm({
+      name: provider.name,
+      type: provider.type as Provider['type'],
+      base_url: provider.base_url ?? '',
+      model_id: provider.model_id,
+      api_key: '',
+      timeout_seconds: provider.timeout_seconds ?? 120,
+      system_prompt: provider.system_prompt ?? '',
+      preprocessing_profile: provider.preprocessing_profile,
+    });
+    const { ok, message, capabilities } = {
+      ok: true,
+      message: 'Saved provider',
+      capabilities: provider.capabilities,
+    };
+    setTestResult({ ok, message, capabilities });
+  };
+
+  const reset = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setTestResult(null);
+  };
+
+  const test = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await api.testProvider({
+        type: form.type,
+        base_url: form.base_url || undefined,
+        model_id: form.model_id,
+        api_key: form.api_key || undefined,
+        timeout_seconds: form.timeout_seconds,
+      });
+      setTestResult(result);
+      notify(result.ok ? 'success' : 'error', result.message);
+    } catch (error) {
+      setTestResult({ ok: false, message: (error as Error).message });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const save = async () => {
+    if (!form.name.trim()) {
+      notify('warning', 'Provider name is required');
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        name: form.name,
+        type: form.type,
+        base_url: form.base_url || null,
+        model_id: form.model_id,
+        timeout_seconds: form.timeout_seconds,
+        system_prompt: form.system_prompt || null,
+        preprocessing_profile: form.preprocessing_profile,
+      };
+      if (form.api_key) payload.api_key = form.api_key;
+      if (testResult?.capabilities) payload.capabilities = testResult.capabilities;
+      const saved = editing
+        ? await api.updateProvider(editing, payload)
+        : await api.createProvider(payload as Parameters<typeof api.createProvider>[0]);
+      const list = await api.listProviders();
+      setProviders(list);
+      setProviderId(saved.id);
+      notify('success', `Saved ${saved.name}`);
+      reset();
+    } catch (error) {
+      notify('error', (error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Settings">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-e3">
+        <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
+          <h2 className="text-dense font-semibold">Model & provider settings</h2>
+          <IconButton label="Close settings" onClick={onClose}><X size={16} strokeWidth={1.75} /></IconButton>
+        </header>
+
+        <div className="grid min-h-0 flex-1 grid-cols-[240px_1fr] overflow-hidden">
+          <div className="flex flex-col border-r border-border">
+            <div className="flex-1 overflow-y-auto p-2">
+              {providers.map((provider) => (
+                <button
+                  key={provider.id}
+                  type="button"
+                  onClick={() => choose(provider)}
+                  className={`mb-1 flex h-10 w-full items-center gap-2 rounded-sm px-2 text-left text-dense ${
+                    editing === provider.id ? 'bg-surface text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <StatusDot tone={provider.capabilities.mock ? 'warning' : 'success'} />
+                  <span className="min-w-0 flex-1 truncate">{provider.name}</span>
+                  {provider.id === providerId && <Check size={13} strokeWidth={1.75} className="text-accent" />}
+                </button>
+              ))}
+              {!providers.length && <p className="px-2 py-4 text-caption text-muted">No providers configured.</p>}
+            </div>
+            <div className="border-t border-border p-2">
+              <Button className="w-full" icon={<Plus size={14} strokeWidth={1.75} />} onClick={reset}>New provider</Button>
+            </div>
+          </div>
+
+          <div className="overflow-y-auto p-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Name">
+                <input className="vs-input" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+              </Field>
+              <Field label="Provider type">
+                <select
+                  className="vs-input"
+                  value={form.type}
+                  onChange={(event) => setForm({ ...form, type: event.target.value as Provider['type'] })}
+                >
+                  <option value="mock">Mock (deterministic, no AI)</option>
+                  <option value="openai-compatible">OpenAI-compatible</option>
+                  <option value="native-svg">Native image-to-SVG</option>
+                  <option value="custom-rest">Custom REST</option>
+                </select>
+              </Field>
+              <Field label="Base URL" hint={form.type === 'mock' ? 'not used' : undefined}>
+                <input
+                  className="vs-input"
+                  placeholder="https://api.example.com/v1"
+                  value={form.base_url}
+                  onChange={(event) => setForm({ ...form, base_url: event.target.value })}
+                />
+              </Field>
+              <Field label="Model identifier">
+                <input className="vs-input" value={form.model_id} onChange={(event) => setForm({ ...form, model_id: event.target.value })} />
+              </Field>
+              <Field label="API key" hint="stored server-side">
+                <input
+                  type="password"
+                  className="vs-input"
+                  placeholder={editing ? 'leave blank to keep current' : 'optional'}
+                  value={form.api_key}
+                  onChange={(event) => setForm({ ...form, api_key: event.target.value })}
+                />
+              </Field>
+              <Field label="Timeout (seconds)">
+                <input
+                  type="number"
+                  min={5}
+                  max={1800}
+                  className="vs-input"
+                  value={form.timeout_seconds}
+                  onChange={(event) => setForm({ ...form, timeout_seconds: Number(event.target.value) })}
+                />
+              </Field>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Field label="Preprocessing profile">
+                <select
+                  className="vs-input"
+                  value={form.preprocessing_profile}
+                  onChange={(event) => setForm({ ...form, preprocessing_profile: event.target.value })}
+                >
+                  <option value="reference">Reference 2048² / gray pad</option>
+                  <option value="square">Square 1024² / white pad</option>
+                  <option value="preserve-alpha">Preserve alpha 1536²</option>
+                </select>
+              </Field>
+              <div className="flex items-end gap-2">
+                <Button icon={<PlugZap size={14} strokeWidth={1.75} />} onClick={() => void test()} disabled={testing}>
+                  {testing ? 'Testing…' : 'Test connection'}
+                </Button>
+                <Button variant="primary" onClick={() => void save()} disabled={saving}>
+                  {saving ? 'Saving…' : editing ? 'Save changes' : 'Add provider'}
+                </Button>
+                {editing && (
+                  <IconButton
+                    label="Delete provider"
+                    onClick={() => {
+                      void api.deleteProvider(editing).then(async () => {
+                        setProviders(await api.listProviders());
+                        reset();
+                        notify('success', 'Provider deleted');
+                      });
+                    }}
+                  >
+                    <Trash2 size={15} strokeWidth={1.75} />
+                  </IconButton>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <Field label="System prompt override" hint="blank uses embedded default">
+                <textarea
+                  className="vs-input min-h-[120px] resize-y vs-mono text-caption"
+                  placeholder="Leave blank to use the embedded SVG reconstruction system prompt."
+                  value={form.system_prompt}
+                  onChange={(event) => setForm({ ...form, system_prompt: event.target.value })}
+                />
+              </Field>
+            </div>
+
+            {testResult && (
+              <div className={`mt-3 rounded-sm border p-3 ${testResult.ok ? 'border-success' : 'border-danger'}`}>
+                <p className={`text-dense ${testResult.ok ? 'text-success' : 'text-danger'}`}>{testResult.message}</p>
+                {testResult.capabilities && (
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                    {CAPABILITY_LABELS.map(([key, label]) => (
+                      <span key={key} className="text-micro text-muted">
+                        {label}: <span className={testResult.capabilities?.[key] ? 'text-success' : 'text-muted'}>{testResult.capabilities?.[key] ? 'yes' : 'no'}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <p className="mt-4 text-micro leading-relaxed text-muted">
+              Credentials are stored only on the server, shown masked, and never sent to the browser as readable values.
+              Local/private provider URLs require ALLOW_LOCAL_PROVIDERS=true in self-hosted mode.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

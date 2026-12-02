@@ -1,0 +1,67 @@
+"""Environment-driven configuration. No secret is ever sent to the browser."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    app_name: str = "Vector Studio"
+    api_prefix: str = "/api/v1"
+    data_dir: Path = Field(default=Path("data"))
+    database_path: Path = Field(default=Path("data/vector-studio.db"))
+
+    max_upload_bytes: int = 32 * 1024 * 1024
+    max_pixels: int = 100_000_000
+    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+
+    provider_timeout_seconds: float = 120.0
+    provider_max_response_bytes: int = 32 * 1024 * 1024
+    allow_local_providers: bool = False
+
+    max_generation_takes: int = 6
+    max_generation_seconds: int = 900
+    preview_interval_ms: int = 150
+    max_svg_bytes: int = 8 * 1024 * 1024
+    max_svg_elements: int = 30_000
+    max_svg_depth: int = 60
+    max_path_commands: int = 30_000
+
+    redact_secrets: bool = True
+
+    def resolved(self, value: Path) -> Path:
+        return value if value.is_absolute() else (Path.cwd() / value)
+
+    @property
+    def images_dir(self) -> Path:
+        return self.resolved(self.data_dir) / "images"
+
+    @property
+    def db_path(self) -> Path:
+        return self.resolved(self.database_path)
+
+
+settings = Settings()
+
+
+def ensure_directories() -> None:
+    settings.images_dir.mkdir(parents=True, exist_ok=True)
+    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+
+
+def mask_secret(value: str | None) -> str | None:
+    if not value:
+        return None
+    if not settings.redact_secrets:
+        return value
+    if len(value) <= 8:
+        return "•" * len(value)
+    return f"{value[:3]}…{value[-3:]}"

@@ -1,0 +1,391 @@
+"""Strict SVG parsing, sanitization and resource limits.
+
+All model-generated and uploaded SVG is untrusted. This module is the
+authoritative server-side boundary. Client preview uses a matching allow-list.
+"""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from typing import Any
+
+from defusedxml import ElementTree as DefusedET
+
+from app.config import settings
+
+SVG_NS = "http://www.w3.org/2000/svg"
+ET.register_namespace("", SVG_NS)
+
+ALLOWED_ELEMENTS = frozenset(
+    {
+        "svg", "g", "defs", "title", "desc", "metadata",
+        "rect", "circle", "ellipse", "line", "polyline", "polygon", "path",
+        "text", "tspan", "textPath",
+        "linearGradient", "radialGradient", "stop", "pattern",
+        "mask", "clipPath", "symbol", "use", "marker",
+        "filter", "feGaussianBlur", "feOffset", "feMerge", "feMergeNode",
+        "feBlend", "feColorMatrix", "feComponentTransfer",
+        "feFuncR", "feFuncG", "feFuncB", "feFuncA", "feComposite",
+        "feFlood", "feDropShadow",
+    }
+)
+
+ALLOWED_ATTRIBUTES = frozenset(
+    {
+        "id", "class", "style", "transform", "opacity", "color",
+        "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width",
+        "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
+        "stroke-dashoffset", "stroke-opacity", "paint-order",
+        "visibility", "display", "clip-path", "mask", "filter",
+        "font-family", "font-size", "font-weight", "font-style",
+        "text-anchor", "dominant-baseline", "letter-spacing",
+        "xml:space", "vector-effect", "viewBox", "width", "height",
+        "x", "y", "cx", "cy", "r", "rx", "ry", "x1", "y1", "x2", "y2",
+        "points", "d", "offset", "stop-color", "stop-opacity",
+        "gradientUnits", "gradientTransform", "spreadMethod", "fx", "fy",
+        "patternUnits", "patternContentUnits", "patternTransform",
+        "preserveAspectRatio", "clipPathUnits", "maskUnits",
+        "maskContentUnits", "filterUnits", "primitiveUnits",
+        "stdDeviation", "dx", "dy", "in", "in2", "mode", "type",
+        "values", "tableValues", "slope", "intercept", "amplitude",
+        "exponent", "result", "href", "role", "aria-label", "target",
+        "refX", "refY", "markerWidth", "markerHeight", "orient",
+        "markerUnits", "startOffset", "method",
+    }
+)
+
+NUMERIC_ATTRS = frozenset(
+    {
+        "width", "height", "x", "y", "cx", "cy", "r", "rx", "ry",
+        "x1", "y1", "x2", "y2", "opacity", "fill-opacity",
+        "stroke-opacity", "stroke-width", "stroke-dashoffset",
+        "offset", "stop-opacity", "fx", "fy", "stdDeviation",
+        "dx", "dy", "slope", "intercept", "amplitude", "exponent",
+    }
+)
+
+UNSAFE_URL = re.compile(
+    r"(javascript\s*:|data\s*:|vbscript\s*:|@import|expression\s*\(|behavior\s*:|\\url\s*\()",
+    re.IGNORECASE,
+)
+PATH_COMMAND = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]")
+NUMBER = re.compile(r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+@dataclass
+class SanitizationIssue:
+    severity: str
+    code: str
+    message: str
+    line: int | None = None
+
+
+@dataclass
+class SanitizationResult:
+    svg: str | None
+    issues: list[SanitizationIssue] = field(default_factory=list)
+    stats: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def errors(self) -> list[SanitizationIssue]:
+        return [i for i in self.issues if i.severity == "error"]
+
+    @property
+    def warnings(self) -> list[SanitizationIssue]:
+        return [i for i in self.issues if i.severity == "warning"]
+
+
+def localname(tag: str) -> str:
+    return tag.split("}", 1)[-1] if "}" in tag else tag
+
+
+def strip_markdown(text: str) -> str:
+    value = text.strip()
+    value = re.sub(r"^\s*```(?:xml|svg|html)?\s*\n", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"\n```\s*$", "", value)
+    return value.strip()
+
+
+def parse_xml(text: str) -> ET.Element:
+    return DefusedET.fromstring(
+        strip_markdown(text),
+        forbid_dtd=True,
+        forbid_entities=True,
+        forbid_external=True,
+    )
+
+
+def validate_css(value: str) -> bool:
+    if UNSAFE_URL.search(value) or "<" in value or ">" in value:
+        return False
+    for match in re.finditer(r"url\s*\(\s*([^)]*)\)", value, re.IGNORECASE):
+        target = match.group(1).strip().strip("'\"")
+        if not target.startswith("#"):
+            return False
+    return True
+
+
+def _validate_href(value: str) -> bool:
+    value = value.strip()
+    return value.startswith("#") and len(value) > 1 and not UNSAFE_URL.search(value)
+
+
+def _validate_attribute(name: str, value: str, stats: dict[str, Any]) -> bool:
+    local = localname(name)
+    if local.startswith("on"):
+        return False
+    # Every attribute value is untrusted, including presentation attributes
+    # such as fill, stroke, filter, clip-path and mask.
+    if UNSAFE_URL.search(value):
+        return False
+    for url_match in re.finditer(r"url\s*\(\s*([^)]*)\)", value, re.IGNORECASE):
+        target = url_match.group(1).strip().strip("'\"")
+        if not target.startswith("#") or len(target) < 2:
+            return False
+    if local in {"href"} and name in {"href", "{http://www.w3.org/1999/xlink}href"}:
+        return _validate_href(value)
+    if name in {"href"} and not _validate_href(value):
+        return False
+    if local in {"style", "d"} and UNSAFE_URL.search(value):
+        return False
+    if local == "style" and not validate_css(value):
+        return False
+    if local == "d":
+        count = len(PATH_COMMAND.findall(value))
+        stats["path_commands"] += count
+        if count > settings.max_path_commands:
+            return False
+        valid_commands = set("MmLlHhVvCcSsQqTtAaZz")
+        for token in re.findall(r"[A-Za-z]+", value):
+            if token not in valid_commands and token not in {"e", "E"}:
+                return False
+    if local in NUMERIC_ATTRS:
+        for token in re.findall(r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|NaN|Infinity|-Infinity", value):
+            if token.lower() in {"nan", "infinity", "-infinity"}:
+                return False
+            try:
+                number = float(token)
+            except ValueError:
+                return False
+            if number != number or number in (float("inf"), float("-inf")):
+                return False
+    return True
+
+
+def _reference_ids(root: ET.Element) -> set[str]:
+    refs: set[str] = set()
+    for element in root.iter():
+        for name, value in element.attrib.items():
+            if localname(name) == "href" and value.startswith("#"):
+                refs.add(value[1:])
+            if name == "style":
+                refs.update(m[1] for m in re.findall(r"url\s*\(\s*#([^)]+)\)", value))
+            for key in ("fill", "stroke", "filter", "clip-path", "mask"):
+                attr = element.get(key, "")
+                match = re.fullmatch(r"url\s*\(\s*#([^)]+)\s*\)", attr.strip())
+                if match:
+                    refs.add(match.group(1))
+    return refs
+
+
+def canonicalize_ids(root: ET.Element) -> None:
+    """Give every element a stable id so the semantic tree and editor agree."""
+    counters: dict[str, int] = {}
+    used = {element.get("id") for element in root.iter() if element.get("id")}
+    for element in root.iter():
+        tag = localname(element.tag)
+        counters[tag] = counters.get(tag, 0) + 1
+        if element.get("id"):
+            continue
+        candidate = f"node-{tag}-{counters[tag]}"
+        suffix = 2
+        while candidate in used:
+            candidate = f"node-{tag}-{counters[tag]}-{suffix}"
+            suffix += 1
+        element.set("id", candidate)
+        used.add(candidate)
+
+
+def _check_reference_cycles(elements: dict[str, ET.Element]) -> list[str]:
+    problems: list[str] = []
+
+    def walk(element_id: str, stack: frozenset[str]) -> None:
+        element = elements.get(element_id)
+        if element is None or element_id in stack:
+            if element is not None:
+                problems.append(element_id)
+            return
+        for ref in _reference_ids(element):
+            walk(ref, stack | {element_id})
+
+    for element_id in elements:
+        walk(element_id, frozenset())
+    return problems
+
+
+def sanitize_svg(text: str) -> SanitizationResult:
+    raw = strip_markdown(text)
+    issues: list[SanitizationIssue] = []
+    stats: dict[str, Any] = {
+        "path_commands": 0,
+        "elements": 0,
+        "max_depth": 0,
+        "removed_elements": 0,
+        "removed_attributes": 0,
+        "filters": 0,
+        "raster_images": 0,
+    }
+    if len(raw.encode("utf-8")) > settings.max_svg_bytes:
+        return SanitizationResult(
+            None,
+            [SanitizationIssue("error", "too-large", "SVG exceeds the configured size limit")],
+            stats,
+        )
+
+    try:
+        root = parse_xml(raw)
+    except Exception as exc:  # defusedxml raises on DTD/entities as well as malformed XML
+        return SanitizationResult(
+            None,
+            [SanitizationIssue("error", "xml-parse", f"Invalid XML: {str(exc)[:200]}")],
+            stats,
+        )
+
+    if localname(root.tag) != "svg":
+        return SanitizationResult(
+            None,
+            [SanitizationIssue("error", "root", "Document root must be an svg element")],
+            stats,
+        )
+
+    def walk(element: ET.Element, depth: int) -> None:
+        stats["elements"] += 1
+        stats["max_depth"] = max(stats["max_depth"], depth)
+        if stats["elements"] > settings.max_svg_elements:
+            raise ValueError("element limit exceeded")
+        if depth > settings.max_svg_depth:
+            raise ValueError("nesting limit exceeded")
+
+        for child in list(element):
+            name = localname(child.tag)
+            if name in {"script", "foreignObject", "iframe", "object", "embed", "image"}:
+                if name == "image":
+                    stats["raster_images"] += 1
+                    severity, code = "error", "raster-image"
+                else:
+                    severity, code = "warning", "unsafe-element"
+                element.remove(child)
+                stats["removed_elements"] += 1
+                issues.append(
+                    SanitizationIssue(severity, code, f"Removed unsafe/raster element: {name}")
+                )
+                continue
+            if name not in ALLOWED_ELEMENTS:
+                element.remove(child)
+                stats["removed_elements"] += 1
+                issues.append(
+                    SanitizationIssue("warning", "unknown-element", f"Removed unsupported element: {name}")
+                )
+                continue
+            if name.startswith("fe"):
+                stats["filters"] += 1
+                if stats["filters"] > 40:
+                    element.remove(child)
+                    stats["removed_elements"] += 1
+                    issues.append(
+                        SanitizationIssue("warning", "filter-limit", "Removed filter above complexity limit")
+                    )
+                    continue
+            walk(child, depth + 1)
+
+        for name, value in list(element.attrib.items()):
+            if len(value) > 16_000:
+                del element.attrib[name]
+                stats["removed_attributes"] += 1
+                issues.append(
+                    SanitizationIssue("warning", "attribute-length", f"Removed oversized attribute: {name}")
+                )
+                continue
+            if not _validate_attribute(name, value, stats):
+                del element.attrib[name]
+                stats["removed_attributes"] += 1
+                issues.append(
+                    SanitizationIssue("warning", "unsafe-attribute", f"Removed unsafe attribute: {name}")
+                )
+                continue
+            if localname(name) == "href" and value.startswith("#"):
+                pass
+
+    try:
+        walk(root, 0)
+    except ValueError as exc:
+        return SanitizationResult(
+            None,
+            [SanitizationIssue("error", "resource-limit", str(exc))],
+            stats,
+        )
+
+    # Unique identifiers and resolvable references.
+    seen_ids: set[str] = set()
+    id_map: dict[str, ET.Element] = {}
+    renames: dict[str, str] = {}
+    for element in root.iter():
+        raw_id = element.get("id")
+        if not raw_id:
+            continue
+        candidate = raw_id
+        suffix = 2
+        while candidate in seen_ids:
+            candidate = f"{raw_id}-{suffix}"
+            suffix += 1
+        if candidate != raw_id:
+            renames[raw_id] = candidate
+            element.set("id", candidate)
+            issues.append(
+                SanitizationIssue("warning", "duplicate-id", f"Renamed duplicate id {raw_id} to {candidate}")
+            )
+        seen_ids.add(candidate)
+        id_map[candidate] = element
+
+    for old, new in renames.items():
+        for element in root.iter():
+            for name, value in list(element.attrib.items()):
+                if f"#{old}" in value:
+                    element.set(name, value.replace(f"#{old}", f"#{new}"))
+            style = element.get("style")
+            if style and f"#{old}" in style:
+                element.set("style", style.replace(f"#{old}", f"#{new}"))
+
+    refs = _reference_ids(root)
+    for ref in sorted(refs - seen_ids):
+        issues.append(
+            SanitizationIssue("warning", "broken-reference", f"Internal reference #{ref} does not resolve")
+        )
+
+    cycles = _check_reference_cycles(id_map)
+    for ref in cycles:
+        issues.append(
+            SanitizationIssue("warning", "reference-cycle", f"Cyclic internal reference through #{ref}")
+        )
+
+    view_box = root.get("viewBox")
+    if not view_box:
+        issues.append(
+            SanitizationIssue("warning", "missing-viewbox", "SVG root has no viewBox; added from width/height")
+        )
+        try:
+            w = float(str(root.get("width", "1000")).replace("px", ""))
+            h = float(str(root.get("height", "1000")).replace("px", ""))
+            root.set("viewBox", f"0 0 {int(w)} {int(h)}")
+        except ValueError:
+            root.set("viewBox", "0 0 1000 1000")
+
+    canonicalize_ids(root)
+
+    if not root.tag.startswith("{") and "xmlns" not in root.attrib:
+        root.set("xmlns", SVG_NS)
+
+    serialized = ET.tostring(root, encoding="unicode", short_empty_elements=True)
+    return SanitizationResult(serialized, issues, stats)

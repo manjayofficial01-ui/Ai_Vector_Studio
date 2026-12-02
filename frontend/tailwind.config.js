@@ -1,0 +1,53 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        canvas: 'var(--canvas)',
+        panel: 'var(--panel)',
+        surface: 'var(--surface)',
+        border: 'var(--border)',
+        ink: 'var(--ink)',
+        muted: 'var(--muted)',
+        accent: 'var(--accent)',
+        'accent-hover': 'var(--accent-hover)',
+        danger: 'var(--danger)',
+        warning: 'var(--warning)',
+        success: 'var(--success)',
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
+      },
+      fontSize: {
+        micro: ['11px', '1.4'],
+        caption: ['12px', '1.4'],
+        dense: ['13px', '1.45'],
+        body: ['14px', '1.5'],
+        lead: ['16px', '1.5'],
+        h3: ['20px', '1.2'],
+        h2: ['24px', '1.2'],
+        h1: ['30px', '1.15'],
+      },
+      borderRadius: {
+        micro: '2px',
+        sm: '4px',
+        md: '8px',
+        lg: '12px',
+        pill: '9999px',
+      },
+      boxShadow: {
+        e1: '0 1px 2px rgba(0, 0, 0, 0.08)',
+        e2: '0 4px 8px rgba(0, 0, 0, 0.10)',
+        e3: '0 8px 24px rgba(0, 0, 0, 0.12)',
+      },
+      transitionDuration: {
+        fast: '120ms',
+        base: '200ms',
+        slow: '320ms',
+      },
+    },
+  },
+  plugins: [],
+};

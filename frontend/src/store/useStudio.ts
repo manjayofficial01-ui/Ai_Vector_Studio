@@ -1,0 +1,300 @@
+import { create } from 'zustand';
+import { buildPreviewSvg } from '../engines/incrementalSvg';
+import { ensureStableIds } from './editor';
+import type {
+  AppStatus,
+  Generation,
+  GenerationSettings,
+  ImageRecord,
+  LayerNode,
+  Notification,
+  Project,
+  Provider,
+  SceneTree,
+  StudioEvent,
+  TransformMetadata,
+  ValidationResult,
+  WorkspaceTab,
+} from '../types';
+
+export const DEFAULT_SETTINGS: GenerationSettings = {
+  mode: 'auto',
+  temperature: null,
+  max_output_tokens: null,
+  complexity: null,
+  detail_preservation: null,
+  color_simplification: null,
+  text_preservation: null,
+  semantic_grouping: null,
+  background_treatment: null,
+  coordinate_precision: null,
+  continuation_limit: null,
+  auto_repair: true,
+  scene_plan: false,
+  high_resolution_detail: false,
+  seed: null,
+};
+
+interface Stats {
+  chars: number;
+  tokens: number | null;
+  tokensEstimated: boolean;
+  elapsedMs: number;
+  charsPerSecond: number;
+  take: number;
+  elementCount: number;
+}
+
+interface StudioState {
+  theme: 'dark' | 'light';
+  project: Project | null;
+  image: ImageRecord | null;
+  imagePreviewUrl: string | null;
+  metadata: TransformMetadata | null;
+  providers: Provider[];
+  providerId: string | null;
+  settings: GenerationSettings;
+  status: AppStatus;
+  generation: Generation | null;
+  rawOutput: string;
+  previewSvg: string;
+  finalSvg: string;
+  events: StudioEvent[];
+  validation: ValidationResult | null;
+  layers: SceneTree | null;
+  selectedLayerId: string | null;
+  stats: Stats;
+  warnings: string[];
+  errorMessage: string | null;
+  tab: WorkspaceTab;
+  zoom: number;
+  pan: { x: number; y: number };
+  showCheckerboard: boolean;
+  splitView: 'single' | 'source-result' | 'code-preview';
+  notifications: Notification[];
+  replay: { playing: boolean; positionMs: number; speed: number };
+  compareMetrics: Record<string, number> | null;
+  optimizedSvg: string | null;
+
+  setTheme: (theme: 'dark' | 'light') => void;
+  setProject: (project: Project | null) => void;
+  setImage: (image: ImageRecord | null, previewUrl?: string | null) => void;
+  setMetadata: (metadata: TransformMetadata | null) => void;
+  setProviders: (providers: Provider[]) => void;
+  setProviderId: (id: string | null) => void;
+  updateSettings: (changes: Partial<GenerationSettings>) => void;
+  setStatus: (status: AppStatus) => void;
+  setGeneration: (generation: Generation | null) => void;
+  addEvent: (event: StudioEvent) => void;
+  pushDelta: (delta: string, meta: Partial<Stats>) => void;
+  flushDeltas: () => void;
+  setFinalSvg: (svg: string) => void;
+  setValidation: (validation: ValidationResult | null) => void;
+  setLayers: (layers: SceneTree | null) => void;
+  selectLayer: (id: string | null) => void;
+  applyEdit: (edit: (svg: string) => string) => void;
+  setTab: (tab: WorkspaceTab) => void;
+  setZoom: (zoom: number) => void;
+  setPan: (pan: { x: number; y: number }) => void;
+  toggleCheckerboard: () => void;
+  setSplitView: (view: StudioState['splitView']) => void;
+  notify: (kind: Notification['kind'], message: string) => void;
+  dismissNotification: (id: number) => void;
+  setReplay: (changes: Partial<StudioState['replay']>) => void;
+  setCompareMetrics: (metrics: Record<string, number> | null) => void;
+  setOptimizedSvg: (svg: string | null) => void;
+  resetGeneration: () => void;
+}
+
+const EMPTY_STATS: Stats = {
+  chars: 0,
+  tokens: null,
+  tokensEstimated: true,
+  elapsedMs: 0,
+  charsPerSecond: 0,
+  take: 1,
+  elementCount: 0,
+};
+
+let pendingDeltas: Array<{ delta: string; meta: Partial<Stats> }> = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let notificationId = 0;
+
+export const useStudio = create<StudioState>((set, get) => ({
+  theme: 'dark',
+  project: null,
+  image: null,
+  imagePreviewUrl: null,
+  metadata: null,
+  providers: [],
+  providerId: null,
+  settings: DEFAULT_SETTINGS,
+  status: 'empty',
+  generation: null,
+  rawOutput: '',
+  previewSvg: '',
+  finalSvg: '',
+  events: [],
+  validation: null,
+  layers: null,
+  selectedLayerId: null,
+  stats: EMPTY_STATS,
+  warnings: [],
+  errorMessage: null,
+  tab: 'preview',
+  zoom: 1,
+  pan: { x: 0, y: 0 },
+  showCheckerboard: false,
+  splitView: 'single',
+  notifications: [],
+  replay: { playing: false, positionMs: 0, speed: 1 },
+  compareMetrics: null,
+  optimizedSvg: null,
+
+  setTheme: (theme) => {
+    document.documentElement.dataset.theme = theme;
+    set({ theme });
+  },
+  setProject: (project) => set({ project }),
+  setImage: (image, previewUrl = null) =>
+    set({ image, imagePreviewUrl: previewUrl, status: image ? 'image-loaded' : 'empty' }),
+  setMetadata: (metadata) => set({ metadata }),
+  setProviders: (providers) => set({ providers }),
+  setProviderId: (providerId) => set({ providerId }),
+  updateSettings: (changes) => set((state) => ({ settings: { ...state.settings, ...changes } })),
+  setStatus: (status) => set({ status }),
+  setGeneration: (generation) => set({ generation }),
+
+  addEvent: (event) => {
+    const state = get();
+    const data = event.data ?? {};
+    const statusByType: Partial<Record<string, AppStatus>> = {
+      'job.queued': 'queued',
+      'image.preprocessed': 'connecting',
+      'model.connected': 'connecting',
+      'validation.started': 'validating',
+      'continuation.started': 'continuing',
+      'generation.completed': 'completed',
+      'generation.cancelled': 'cancelled',
+      'generation.failed': 'error',
+    };
+    if (event.type === 'generation.delta' && state.status !== 'generating') {
+      set({ status: 'generating' });
+    }
+    const nextStatus = statusByType[event.type];
+    const warnings = event.type === 'validation.warning'
+      ? [...state.warnings, String(data.message ?? 'Validation warning')].slice(-40)
+      : state.warnings;
+    const errorMessage = event.type === 'generation.failed'
+      ? String(data.message ?? 'Generation failed')
+      : state.errorMessage;
+    set({
+      events: [...state.events, event].slice(-20_000),
+      warnings,
+      errorMessage,
+      status: nextStatus ?? state.status,
+      stats: {
+        ...state.stats,
+        elapsedMs: Number(data.elapsedMs ?? state.stats.elapsedMs),
+        take: Number(data.take ?? state.stats.take),
+        tokens: data.tokens != null ? Number(data.tokens) : state.stats.tokens,
+        tokensEstimated: data.tokensEstimated != null
+          ? Boolean(data.tokensEstimated)
+          : state.stats.tokensEstimated,
+      },
+    });
+  },
+
+  pushDelta: (delta, meta) => {
+    if (!delta) return;
+    pendingDeltas.push({ delta, meta });
+    if (flushTimer !== null) return;
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      get().flushDeltas();
+    }, 150);
+  },
+
+  flushDeltas: () => {
+    if (!pendingDeltas.length) return;
+    const batch = pendingDeltas;
+    pendingDeltas = [];
+    const appended = batch.map((item) => item.delta).join('');
+    const state = get();
+    const rawOutput = state.rawOutput + appended;
+    const preview = buildPreviewSvg(rawOutput);
+    const last = batch[batch.length - 1].meta;
+    set({
+      rawOutput,
+      previewSvg: preview.svg || state.previewSvg,
+      stats: {
+        ...state.stats,
+        chars: rawOutput.length,
+        elementCount: preview.elementCount,
+        charsPerSecond: Number(last.charsPerSecond ?? state.stats.charsPerSecond),
+        take: Number(last.take ?? state.stats.take),
+      },
+    });
+  },
+
+  setFinalSvg: (svg) => {
+    const canonical = ensureStableIds(svg);
+    const preview = buildPreviewSvg(canonical);
+    set({
+      finalSvg: canonical,
+      previewSvg: preview.svg || svg,
+      stats: { ...get().stats, elementCount: preview.elementCount },
+    });
+  },
+  setValidation: (validation) => set({ validation }),
+  setLayers: (layers) => set({ layers }),
+  selectLayer: (selectedLayerId) => set({ selectedLayerId }),
+  applyEdit: (edit) => {
+    const current = get().finalSvg || get().previewSvg;
+    if (!current) return;
+    const next = edit(current);
+    if (next !== current) get().setFinalSvg(next);
+  },
+  setTab: (tab) => set({ tab }),
+  setZoom: (zoom) => set({ zoom: Math.min(8, Math.max(0.1, zoom)) }),
+  setPan: (pan) => set({ pan }),
+  toggleCheckerboard: () => set((state) => ({ showCheckerboard: !state.showCheckerboard })),
+  setSplitView: (splitView) => set({ splitView }),
+  notify: (kind, message) =>
+    set((state) => ({
+      notifications: [...state.notifications, { id: ++notificationId, kind, message }].slice(-5),
+    })),
+  dismissNotification: (id) =>
+    set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),
+  setReplay: (changes) => set((state) => ({ replay: { ...state.replay, ...changes } })),
+  setCompareMetrics: (compareMetrics) => set({ compareMetrics }),
+  setOptimizedSvg: (optimizedSvg) => set({ optimizedSvg }),
+
+  resetGeneration: () =>
+    set({
+      status: get().image ? 'image-loaded' : 'empty',
+      generation: null,
+      rawOutput: '',
+      previewSvg: '',
+      finalSvg: '',
+      events: [],
+      validation: null,
+      layers: null,
+      selectedLayerId: null,
+      warnings: [],
+      errorMessage: null,
+      stats: EMPTY_STATS,
+      compareMetrics: null,
+      optimizedSvg: null,
+    }),
+}));
+
+export function findLayer(node: LayerNode | null, id: string | null): LayerNode | null {
+  if (!node || !id) return null;
+  if (node.id === id) return node;
+  for (const child of node.children) {
+    const found = findLayer(child, id);
+    if (found) return found;
+  }
+  return null;
+}

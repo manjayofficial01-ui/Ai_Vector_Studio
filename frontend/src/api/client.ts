@@ -1,0 +1,120 @@
+import type {
+  Capabilities,
+  Generation,
+  GenerationSettings,
+  ImageRecord,
+  Project,
+  Provider,
+  SceneTree,
+  TransformMetadata,
+  ValidationResult,
+} from '../types';
+
+const BASE = '/api/v1';
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly details?: unknown) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...init?.headers,
+    },
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    let details: unknown;
+    try {
+      const payload = await response.json();
+      message = payload?.error?.message ?? message;
+      details = payload?.error?.details;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(message, response.status, details);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+const json = (method: string) => (body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+export const api = {
+  publicConfig: () => request<Record<string, unknown>>('/config/public'),
+  providerTypes: () => request<string[]>('/provider-types'),
+
+  listProviders: () => request<Provider[]>('/providers'),
+  createProvider: (body: Partial<Provider> & { name: string; type: string }) =>
+    request<Provider>('/providers', { method: 'POST', body: JSON.stringify(body) }),
+  updateProvider: (id: string, body: Partial<Provider>) =>
+    request<Provider>(`/providers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteProvider: (id: string) => request<{ deleted: boolean }>(`/providers/${id}`, { method: 'DELETE' }),
+  testProvider: (body: Record<string, unknown>) =>
+    request<{ ok: boolean; message: string; capabilities?: Capabilities; latency_ms?: number }>(
+      '/providers/test',
+      { method: 'POST', body: JSON.stringify(body) },
+    ),
+
+  listProjects: () => request<Project[]>('/projects'),
+  createProject: (title: string) => request<Project>('/projects', json('POST')({ title })),
+  renameProject: (id: string, title: string) =>
+    request<Project>(`/projects/${id}`, json('PATCH')({ title })),
+  getProject: (id: string) => request<Project & { images: ImageRecord[]; generations: Generation[] }>(`/projects/${id}`),
+
+  uploadImage: (projectId: string, file: File) => {
+    const form = new FormData();
+    form.append('project_id', projectId);
+    form.append('file', file);
+    return request<ImageRecord>('/images', { method: 'POST', body: form });
+  },
+  preprocess: (imageId: string, profile: string) =>
+    request<{ metadata: TransformMetadata; previewDataUrl: string }>(
+      `/images/${imageId}/preprocess?profile=${encodeURIComponent(profile)}`,
+      json('POST')(),
+    ),
+
+  createGeneration: (body: {
+    project_id: string;
+    image_id: string;
+    provider_id: string;
+    settings: GenerationSettings;
+  }) => request<Generation>('/generations', json('POST')(body)),
+  getGeneration: (id: string) => request<Generation>(`/generations/${id}`),
+  listGenerations: (projectId?: string) =>
+    request<Generation[]>(`/generations${projectId ? `?project_id=${projectId}` : ''}`),
+  getReplay: (id: string) =>
+    request<{ frames: Array<{ seq: number; ts: string; offset: number; delta: string; take: number }>; totalChars: number; frameCount: number }>(
+      `/generations/${id}/replay`,
+    ),
+  cancelGeneration: (id: string) => request<{ cancelled: boolean }>(`/generations/${id}/cancel`, json('POST')()),
+  resumeGeneration: (id: string, lastValidSvg?: string) =>
+    request<Generation>(`/generations/${id}/resume`, json('POST')({ last_valid_svg: lastValidSvg })),
+
+  validate: (svg: string, repair = false) =>
+    request<ValidationResult>('/svg/validate', json('POST')({ svg, repair })),
+  repair: (svg: string) => request<ValidationResult>('/svg/repair', json('POST')({ svg, repair: true })),
+  optimize: (svg: string, preset: 'preserve' | 'balanced' | 'minimize') =>
+    request<{ svg: string; original_bytes: number; optimized_bytes: number; changes: string[] }>(
+      '/svg/optimize',
+      json('POST')({ svg, preset }),
+    ),
+  layers: (svg: string) => request<SceneTree>('/svg/layers', json('POST')({ svg })),
+  compare: (original: string, rendered: string) =>
+    request<{ metrics: Record<string, number>; notes: string[] }>(
+      '/svg/compare',
+      json('POST')({ original_data_url: original, rendered_data_url: rendered }),
+    ),
+  exportFile: (svg: string, format: string, project?: Record<string, unknown>) =>
+    request<{ content: string; mime: string; filename: string }>(
+      '/export',
+      json('POST')({ svg, format, project }),
+    ),
+};

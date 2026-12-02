@@ -1,0 +1,63 @@
+"""Vector Studio FastAPI application."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.v1 import router
+from app.config import settings
+from app.core.errors import AppError, app_error_handler
+from app.db.database import init_db
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await init_db()
+    yield
+
+
+app = FastAPI(
+    title="Vector Studio API",
+    version="0.1.0",
+    description="Model-agnostic AI image-to-vector reconstruction API",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Last-Event-ID", "Authorization"],
+)
+
+app.add_exception_handler(AppError, app_error_handler)
+app.include_router(router)
+
+
+@app.get("/health")
+async def health() -> JSONResponse:
+    return JSONResponse({"status": "ok", "service": "vector-studio", "version": "0.1.0"})
+
+
+@app.get("/api/v1/config/public")
+async def public_config() -> dict[str, object]:
+    """Only non-secret runtime settings are exposed to the browser."""
+    return {
+        "maxUploadBytes": settings.max_upload_bytes,
+        "maxPixels": settings.max_pixels,
+        "previewIntervalMs": settings.preview_interval_ms,
+        "maxTakes": settings.max_generation_takes,
+        "providerTypes": ["mock", "openai-compatible", "native-svg", "custom-rest"],
+    }
+
+
+_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(_dist), html=True), name="spa")

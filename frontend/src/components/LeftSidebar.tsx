@@ -1,0 +1,287 @@
+import { useRef, useState } from 'react';
+import { ChevronDown, CircleStop, ImagePlus, Layers3, Play, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { Button, Field, IconButton, Panel, Toggle } from './ui';
+import { useStudio } from '../store/useStudio';
+import { makeSampleFile, SAMPLE_COUNT } from '../engines/samples';
+import type { GenerationSettings } from '../types';
+
+interface Props {
+  onFile: (file: File) => void;
+  onVectorize: () => void;
+  onStop: () => void;
+  onResume: () => void;
+}
+
+const MODES: Array<{ value: GenerationSettings['mode']; label: string }> = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'precision', label: 'Precision' },
+  { value: 'illustration', label: 'Illustration' },
+  { value: 'photo', label: 'Photo' },
+  { value: 'custom', label: 'Custom' },
+];
+
+const TEMPS = [0, 0.3, 0.5, 0.8];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
+  const {
+    image,
+    imagePreviewUrl,
+    metadata,
+    providers,
+    providerId,
+    settings,
+    updateSettings,
+    status,
+    errorMessage,
+    warnings,
+    generation,
+    stats,
+  } = useStudio();
+  const [dragging, setDragging] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const active = providers.find((provider) => provider.id === providerId);
+  const busy = ['connecting', 'queued', 'generating', 'continuing', 'validating'].includes(status);
+  const takes = Math.min(12, settings.continuation_limit ?? 6);
+  const canResume = status === 'cancelled' || status === 'incomplete' || status === 'error';
+
+  return (
+    <aside className="flex h-full w-[320px] shrink-0 flex-col overflow-y-auto border-r border-border bg-panel max-lg:w-[280px]">
+      <Panel title="Input image">
+        {!image ? (
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              const file = event.dataTransfer.files[0];
+              if (file) onFile(file);
+            }}
+            className={`flex h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center transition-colors duration-fast ${
+              dragging ? 'border-accent bg-surface' : 'border-border bg-canvas'
+            }`}
+          >
+            <Upload size={20} strokeWidth={1.75} className="text-muted" />
+            <p className="text-dense text-ink">Drop an image here</p>
+            <p className="text-caption text-muted">PNG, JPG, WebP · max 32 MB</p>
+            <Button size="sm" icon={<ImagePlus size={14} strokeWidth={1.75} />} onClick={() => inputRef.current?.click()}>
+              Browse files
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <div className="relative overflow-hidden rounded-md border border-border bg-canvas">
+              {imagePreviewUrl && (
+                <img src={imagePreviewUrl} alt="Uploaded source" className="mx-auto max-h-44 w-full object-contain" />
+              )}
+              <div className="absolute right-1.5 top-1.5 flex gap-1">
+                <IconButton label="Replace image" onClick={() => inputRef.current?.click()}>
+                  <ImagePlus size={15} strokeWidth={1.75} />
+                </IconButton>
+              </div>
+            </div>
+            <div className="mt-3 space-y-1 text-caption">
+              <div className="flex justify-between gap-2"><span className="text-muted">File</span><span className="max-w-[170px] truncate text-ink">{image.filename}</span></div>
+              <div className="flex justify-between"><span className="text-muted">Dimensions</span><span className="vs-mono text-ink">{image.width} × {image.height}</span></div>
+              <div className="flex justify-between"><span className="text-muted">Size</span><span className="vs-mono text-ink">{formatBytes(image.size)}</span></div>
+              {metadata && (
+                <>
+                  <div className="flex justify-between"><span className="text-muted">Processed</span><span className="vs-mono text-ink">{metadata.processed_width}²</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Scale</span><span className="vs-mono text-ink">{metadata.scale.toFixed(3)}×</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Alpha</span><span className="text-ink">{metadata.alpha_handling}</span></div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) onFile(file);
+            event.target.value = '';
+          }}
+        />
+        <p className="mt-2 text-micro text-muted">Clipboard paste supported · original bytes kept unchanged</p>
+      </Panel>
+
+      {!image && (
+        <Panel title="Sample images">
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: SAMPLE_COUNT }, (_, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => void makeSampleFile(index).then(onFile)}
+                className="flex h-16 items-center justify-center rounded-sm border border-border bg-canvas text-caption text-muted transition-colors hover:border-accent hover:text-ink"
+              >
+                Sample {index + 1}
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      <Panel title="Generation">
+        <div className="space-y-3">
+          <Field label="Mode">
+            <div className="grid grid-cols-5 gap-1 rounded-sm border border-border bg-canvas p-1">
+              {MODES.map((mode) => (
+                <button
+                  key={mode.value}
+                  type="button"
+                  onClick={() => {
+                    updateSettings({ mode: mode.value });
+                    if (mode.value !== 'custom') {
+                      const preset = { precision: 0, auto: 0, illustration: 0.3, photo: 0.6 }[mode.value];
+                      updateSettings({ temperature: preset });
+                    }
+                  }}
+                  className={`h-7 rounded-micro text-micro transition-colors ${
+                    settings.mode === mode.value ? 'bg-accent text-accent-ink font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Temperature" hint={active?.capabilities.temperature === false ? 'unsupported' : undefined}>
+            <div className="grid grid-cols-4 gap-1">
+              {TEMPS.map((temp) => (
+                <button
+                  key={temp}
+                  type="button"
+                  disabled={active?.capabilities.temperature === false}
+                  onClick={() => updateSettings({ temperature: temp, mode: 'custom' })}
+                  className={`h-8 rounded-sm border text-dense vs-mono transition-colors disabled:opacity-40 ${
+                    settings.temperature === temp
+                      ? 'border-accent bg-accent text-accent-ink'
+                      : 'border-border bg-canvas text-muted hover:text-ink'
+                  }`}
+                >
+                  {temp}
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <button
+            type="button"
+            onClick={() => setAdvanced((open) => !open)}
+            className="flex h-8 w-full items-center gap-1.5 text-dense text-muted hover:text-ink"
+          >
+            <ChevronDown size={14} strokeWidth={1.75} className={`transition-transform duration-fast ${advanced ? 'rotate-180' : ''}`} />
+            Advanced settings
+          </button>
+
+          {advanced && (
+            <div className="space-y-2 rounded-sm border border-border bg-canvas p-3">
+              <Toggle
+                label="Automatic continuation"
+                checked={takes > 1}
+                onChange={(value) => updateSettings({ continuation_limit: value ? 6 : 1 })}
+                disabled={active?.capabilities.continuation === false}
+              />
+              <Field label="Max takes" hint={`${takes}`}>
+                <input
+                  type="range"
+                  min={1}
+                  max={12}
+                  value={takes}
+                  onChange={(event) => updateSettings({ continuation_limit: Number(event.target.value) })}
+                  className="w-full accent-[var(--accent)]"
+                />
+              </Field>
+              <Toggle label="Scene analysis pass" checked={settings.scene_plan} onChange={(value) => updateSettings({ scene_plan: value })} />
+              <Toggle label="Automatic repair" checked={settings.auto_repair} onChange={(value) => updateSettings({ auto_repair: value })} />
+              <Field label="Detail preservation">
+                <select
+                  value={settings.detail_preservation ?? 'balanced'}
+                  onChange={(event) => updateSettings({ detail_preservation: event.target.value })}
+                  className="vs-input"
+                >
+                  <option value="minimal">Minimal</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="maximum">Maximum</option>
+                </select>
+              </Field>
+              <Field label="Background treatment">
+                <select
+                  value={settings.background_treatment ?? 'match'}
+                  onChange={(event) => updateSettings({ background_treatment: event.target.value })}
+                  className="vs-input"
+                >
+                  <option value="match">Match reference</option>
+                  <option value="transparent">Transparent</option>
+                  <option value="white">White</option>
+                </select>
+              </Field>
+              <Field label="Coordinate precision" hint="decimals">
+                <input
+                  type="number"
+                  min={0}
+                  max={6}
+                  value={settings.coordinate_precision ?? 2}
+                  onChange={(event) => updateSettings({ coordinate_precision: Number(event.target.value) })}
+                  className="vs-input"
+                />
+              </Field>
+              {active?.capabilities.continuation === false && (
+                <p className="text-micro text-warning">This provider does not support continuation.</p>
+              )}
+            </div>
+          )}
+
+          {active?.capabilities.mock && (
+            <p className="flex items-center gap-1.5 text-micro text-warning">
+              <Sparkles size={12} strokeWidth={1.75} /> Mock provider — deterministic, not AI
+            </p>
+          )}
+
+          {errorMessage && <p className="text-caption text-danger">{errorMessage}</p>}
+          {warnings.slice(-2).map((warning, index) => (
+            <p key={`${warning}-${index}`} className="text-micro text-warning">{warning}</p>
+          ))}
+
+          <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
+            {busy ? (
+              <Button variant="danger" icon={<CircleStop size={15} strokeWidth={1.75} />} onClick={onStop}>
+                Stop
+              </Button>
+            ) : (
+              <Button variant="primary" icon={<Play size={15} strokeWidth={1.75} />} onClick={onVectorize} disabled={!image || !providerId}>
+                Vectorize
+              </Button>
+            )}
+            <IconButton label="Resume last recoverable generation" onClick={onResume} disabled={!canResume || !generation}>
+              <RotateCcw size={16} strokeWidth={1.75} />
+            </IconButton>
+          </div>
+          {!providerId && <p className="text-micro text-warning">Configure a model in Settings to vectorize.</p>}
+          {busy && (
+            <div className="flex items-center justify-between text-micro text-muted">
+              <span className="flex items-center gap-1"><Layers3 size={12} strokeWidth={1.75} /> take {stats.take}</span>
+              <span className="vs-mono">{stats.chars.toLocaleString()} chars</span>
+            </div>
+          )}
+        </div>
+      </Panel>
+    </aside>
+  );
+}
