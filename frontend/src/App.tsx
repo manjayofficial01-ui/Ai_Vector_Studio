@@ -193,7 +193,6 @@ export default function App() {
       void api.getGeneration(event.jobId).then(async (generation) => {
         const next = useStudio.getState();
         next.setGeneration(generation);
-        next.setCertificate(generation.certificate ?? null);
         if (generation.svg) {
           next.setFinalSvg(generation.svg);
           next.setValidation(generation.validation);
@@ -201,6 +200,7 @@ export default function App() {
             .then(next.setLayers)
             .catch(() => undefined);
         }
+        next.setCertificate(generation.certificate ?? null);
       }).catch((error) => notify('error', (error as Error).message));
       const message = String(data.message ?? '');
       if (event.type === 'generation.completed') {

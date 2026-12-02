@@ -228,6 +228,10 @@ def collect_declarations(root: ET.Element) -> list[Declaration]:
             nonlocal fill_specified, effective_fill
             if value is None:
                 return
+            if key == "stop-color" and _float(
+                element.get("stop-opacity") or dict(style_pairs).get("stop-opacity"), 1.0
+            ) <= 0:
+                return
             paint = parse_paint(value)
             if key == "fill":
                 fill_specified = True
@@ -240,7 +244,7 @@ def collect_declarations(root: ET.Element) -> list[Declaration]:
                     # none/transparent/paint-server/unresolvable paint nothing
                     # that this measurer attributes to descended elements.
                     effective_fill = None
-            if paint.kind == "color" and paint.rgba is not None:
+            if paint.kind == "color" and paint.rgba is not None and paint.rgba[3] > 0:
                 found.append(Declaration(element, key, channel, paint.rgba, parent_id))
 
         if relevant:

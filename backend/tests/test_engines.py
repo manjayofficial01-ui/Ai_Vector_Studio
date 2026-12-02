@@ -54,6 +54,24 @@ def test_export_profiles() -> None:
         assert validate_svg(result["content"]).valid
 
 
+def test_export_profiles_keep_accessible_semantics() -> None:
+    """Every SVG profile publishes a name, a description and a role."""
+    from app.engines.svg_security import parse_xml
+
+    for profile in ("svg", "svg-browser", "svg-editor", "svg-compact"):
+        root = parse_xml(build_export(SVG, profile)["content"])
+        children = [element.tag.split("}")[-1] for element in root]
+        assert root.get("role") == "img"
+        assert "title" in children and "desc" in children
+
+    described = SVG.replace(">", "><desc>Existing description</desc>", 1)
+    browser = parse_xml(build_export(described, "svg-browser")["content"])
+    assert any(
+        element.tag.split("}")[-1] == "desc" and element.text == "Existing description"
+        for element in browser
+    )
+
+
 def test_event_wire_roundtrip() -> None:
     event = Event(job_id="job-wire", seq=7, type="job.started", data={"take": 1})
     restored = Event.from_wire(event.to_wire())

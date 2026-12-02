@@ -93,6 +93,21 @@ def test_provenance_is_allow_listed_and_digest_only() -> None:
     assert settings_digest(settings) == settings_digest(dict(reversed(list(settings.items()))))
 
 
+def test_certificate_palette_count_matches_measurement_with_transparent_stop() -> None:
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs><linearGradient id="g">
+        <stop offset="0" stop-color="#ff0000"/>
+        <stop offset="1" stop-color="#ff00ff" stop-opacity="0"/>
+      </linearGradient></defs>
+      <rect width="100" height="100" fill="#ffffff"/>
+      <rect x="0" y="0" width="40" height="40" fill="#00ff00"/>
+      <rect x="50" y="50" width="40" height="40" fill="#0000ff"/>
+    </svg>"""
+    outcome = assure(svg, GenerationSettings(color_mode="max", color_count=4))
+    assert outcome.certificate.palette is not None
+    assert outcome.certificate.palette.after_opaque == outcome.certificate.colors.opaque
+
+
 def test_export_certificate_without_provenance() -> None:
     """A direct SVG export has no provenance block but must still certify its bytes."""
     certificate = measure(SOURCE)

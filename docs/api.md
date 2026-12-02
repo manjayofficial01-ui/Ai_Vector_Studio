@@ -91,7 +91,7 @@ Event types: `job.started`, `job.queued`, `image.preprocessed`, `model.connected
 
 Export formats: `svg`, `svg-browser`, `svg-editor`, `svg-compact`, `raw`, `project`.
 
-When `generation_id` is supplied, the server reads that generation and its provider record, then embeds a provenance block (`<metadata id="vs-provenance">`) with generation id, provider id/type, model id, mode and a settings digest — never credentials. Full SVG profiles also embed a freshly measured certificate (`<metadata id="vs-certificate">`). The lean profiles `svg-browser` and `svg-compact` strip inherited metadata and do not attach either block; they keep accessible title semantics. `project` export includes a `provenance` object. Palette counts describe opaque colours by default, so a translucent tint may remain in the document without consuming a target slot.
+When `generation_id` is supplied, the server reads that generation and its provider record, then embeds a provenance block (`<metadata id="vs-provenance">`) with generation id, provider id/type, model id, mode and a settings digest — never credentials. Full SVG profiles also embed a freshly measured certificate (`<metadata id="vs-certificate">`). The lean profiles `svg-browser` and `svg-compact` strip inherited metadata and do not attach either block; they keep accessible `role`, `<title>` and `<desc>` semantics. `project` export includes a `provenance` object. Palette counts describe opaque colours by default, so a translucent tint may remain in the document without consuming a target slot.
 
 ## Multi-worker note
 

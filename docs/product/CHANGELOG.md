@@ -19,10 +19,19 @@
 - `assure()` computed reference fidelity and then overwrote it with `None`; an explicit report now wins, otherwise the measured report is kept.
 - `svg-compact` inherited provenance metadata from a generated document despite being a lean profile; lean profiles now strip metadata before export.
 
+**Fixed after independent review**
+
+- Direct SVG exports with no provenance crashed while attaching the certificate; the certificate block now has its own slot in every export.
+- Fully transparent gradient stops and an implicit black fill on `<line>` could enter the quantiser's palette even though the measurer ignored them; both paths now count the same visible colours.
+- Exported SVGs could omit `<desc>` (and `svg-browser` removed an existing one); every profile now publishes role, title and description, while lean profiles still strip metadata blocks.
+- The browser preview kept external `url(...)` paint targets that the server stripped on export; the preview boundary now mirrors the server's local-fragment-only rule.
+- Manually editing the SVG left the certificate panel showing counts from the pre-edit generation; the certificate is invalidated on edit and reattached only when the next generation completes.
+
 **Verified**
 
-- Backend: 51 tests passing (`pytest -q`), no warnings.
-- Frontend: 24 tests passing, `npm run lint` clean, `npm run build` successful (index chunk 232.58 kB / 71.79 kB gzip; CodeMirror lazy chunk 444.72 kB).
+- Backend: 59 tests passing (`pytest --basetemp=.pytest-basetemp`), no warnings.
+- Frontend: 26 tests passing, `npm run lint` clean, `npm run build` successful (index chunk 232.80 kB / 71.88 kB gzip; CodeMirror lazy chunk 444.72 kB).
+- Independent review of the committed cycle found no P0 and three P1, one P2 and one stale-record issue; all were fixed with regression tests.
 - Spike: 20 quantisations over five generated artifacts; nodes, paths and `d` attributes identical in every run.
 
 **Not covered by this cycle**

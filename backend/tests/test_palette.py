@@ -84,6 +84,25 @@ def test_line_default_fill_is_not_a_palette_entry() -> None:
     assert measure(result.svg).colors.opaque == result.after_opaque
 
 
+def test_fully_transparent_stop_is_not_a_palette_entry() -> None:
+    """A stop painted with zero effective opacity is invisible to the measurer."""
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs><linearGradient id="g">
+        <stop offset="0" stop-color="#ff0000"/>
+        <stop offset="1" stop-color="#ff00ff" stop-opacity="0"/>
+      </linearGradient></defs>
+      <rect width="100" height="100" fill="#ffffff"/>
+      <rect x="0" y="0" width="40" height="40" fill="#00ff00"/>
+      <rect x="50" y="50" width="40" height="40" fill="#0000ff"/>
+    </svg>"""
+    measured = measure(svg).colors.opaque
+    result = enforce_palette(svg, 4, "max")
+    assert measured == 4
+    assert result.before_opaque == measured
+    assert result.after_opaque == measured
+    assert result.divergence is None
+
+
 def test_exact_mode_reports_unreachable_target() -> None:
     two = SIX_COLOURS.split('  <rect x="30" y="0"')[0] + "</svg>"
     result = enforce_palette(two, 4, "exact")

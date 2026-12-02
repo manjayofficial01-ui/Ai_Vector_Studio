@@ -38,6 +38,18 @@ describe('incremental SVG tokenizer', () => {
     expect(preview.svg).toContain('rect');
   });
 
+  it('removes external url() targets from presentation attributes', () => {
+    const source =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+      '<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs>' +
+      '<rect width="10" height="10" fill="url(https://evil.example/x.png)" filter="url(#)"/>' +
+      '<circle cx="5" cy="5" r="2" fill="url(#g)" style="fill:url(#g)"/></svg>';
+    const preview = buildPreviewSvg(source);
+    expect(preview.svg).not.toContain('evil.example');
+    expect(preview.svg).not.toContain('url(#)');
+    expect(preview.svg).toContain('url(#g)');
+  });
+
   it('handles quoted attributes containing greater-than', () => {
     const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text title="a > b">Hi</text></svg>';
     const preview = buildPreviewSvg(source);

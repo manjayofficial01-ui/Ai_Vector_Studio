@@ -90,6 +90,12 @@ describe('artifact contract controls', () => {
     expect(useStudio.getState().certificate).toBeNull();
   });
 
+  it('invalidates the certificate when the published SVG is edited', () => {
+    useStudio.getState().setCertificate(CERTIFICATE);
+    useStudio.getState().setFinalSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#ff0000"/></svg>');
+    expect(useStudio.getState().certificate).toBeNull();
+  });
+
   it('renders measured properties in the certificate panel', () => {
     useStudio.getState().setCertificate(CERTIFICATE);
     render(<RightSidebar />);

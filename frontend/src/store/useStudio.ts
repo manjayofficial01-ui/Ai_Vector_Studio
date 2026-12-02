@@ -256,6 +256,9 @@ export const useStudio = create<StudioState>((set, get) => ({
     set({
       finalSvg: canonical,
       previewSvg: preview.svg || svg,
+      // A measured certificate describes the generation output, not an edited
+      // document. Clear it so the panel never reports stale counts.
+      certificate: null,
       stats: { ...get().stats, elementCount: preview.elementCount },
     });
   },

@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from app.engines.accessibility import DEFAULT_TITLE, ensure_accessibility
+from app.engines.accessibility import DEFAULT_TITLE, describe_artifact, ensure_accessibility
 from app.engines.artifact import measure
 from app.engines.assurance import attach_certificate
 from app.engines.svg_security import localname, parse_xml, sanitize_svg
@@ -30,9 +30,6 @@ def _profile_svg(svg: str, profile: str, provenance: dict[str, Any] | None = Non
                 root.remove(element)
     if profile == "svg-browser":
         root.set("preserveAspectRatio", "xMidYMid meet")
-        for element in list(root):
-            if localname(element.tag) == "desc":
-                root.remove(element)
     elif profile == "svg-editor":
         root.set("version", "1.1")
     content = ET.tostring(root, encoding="unicode", short_empty_elements=True)
@@ -42,9 +39,11 @@ def _profile_svg(svg: str, profile: str, provenance: dict[str, Any] | None = Non
 
     # Every profile carries accessible semantics; full profiles also carry the
     # certificate measured on the bytes being exported and, when known, provenance.
-    content, _ = ensure_accessibility(content, DEFAULT_TITLE, None)
+    certificate = measure(content)
+    description = describe_artifact("the exported artwork", certificate, "export")
+    content, _ = ensure_accessibility(content, DEFAULT_TITLE, description)
     if profile not in LEAN_PROFILES:
-        content = attach_certificate(content, measure(content), provenance)
+        content = attach_certificate(content, certificate, provenance)
     return content
 
 

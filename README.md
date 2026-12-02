@@ -15,7 +15,7 @@ This is an independent product. It is inspired by the interaction patterns of Ba
 - **Artifact contract** — optional deterministic colour-count enforcement, optimiser inside the generation path, accessible SVG semantics, a measured artifact certificate (colours, nodes, paths, gradient use, true-vector status, palette ΔE) and server-authored export provenance with no credentials.
 - **Workspace** — CodeMirror source editor, layer tree and property editing, before/after comparison, genuine stream replay with WebM export, light/dark themes.
 - **Persistence** — SQLite projects, images, generations, events, revisions, checkpoints. No API keys in project files.
-- **Tests** — 51 backend tests and 24 frontend tests passing at the time of writing, including a full mock pipeline, unsafe-SVG rejection, palette property tests and export-provenance checks.
+- **Tests** — 59 backend tests and 26 frontend tests passing at the time of writing, including a full mock pipeline, unsafe-SVG rejection, palette property tests and export-provenance checks.
 
 ## Desktop app (Electron)
 

@@ -33,8 +33,22 @@ Targets 6 and 8 were no-ops in all five cases (6 → 6, ΔE 0), as expected when
 
 ## Automated checks
 
-- `backend`: 51 tests passing (`pytest -q`), covering measurement, palette properties (count, geometry invariance, determinism, idempotence, alpha preservation, strict mode), assurance order, provenance allow-list, sanitizer fixed point, client/server allow-list agreement, generation certificate and export metadata.
-- `frontend`: see the final cycle report for the current `npm test` / `npm run lint` / `npm run build` results.
+- `backend`: 59 tests passing (`pytest --basetemp=.pytest-basetemp`), covering measurement, palette properties (count, geometry invariance, determinism, idempotence, alpha preservation, strict mode, transparent stops, line default fill), assurance order, provenance allow-list, sanitizer fixed point, client/server allow-list agreement, external `url(...)` targets, generation certificate and export metadata.
+- `frontend`: 26 tests passing (`npm test -- --run`), `npm run lint` clean, `npm run build` successful.
+
+## Independent review cycle (2026-12-02)
+
+A fresh reviewer saw only the committed diff and the cycle-2 acceptance criteria. **Observed:** no P0; three P1, one P2 and one stale-record finding. All were fixed with regression tests and the full suites were rerun.
+
+| Finding | Root cause | Regression lock |
+|---|---|---|
+| Direct export crashed without provenance | `attach_certificate` rewrote `blocks[-1]` on an empty list | `test_export_certificate_without_provenance` |
+| Certificate palette disagreed with measurement | `<line>` implicit fill and zero-opacity stops entered the quantiser but not the measurer | `test_line_default_fill_is_not_a_palette_entry`, `test_fully_transparent_stop_is_not_a_palette_entry`, `test_certificate_palette_count_matches_measurement_with_transparent_stop` |
+| Exported SVG could lack `<desc>` | Export passed `None` as the description and `svg-browser` deleted existing descriptions | `test_export_profiles_keep_accessible_semantics` |
+| Preview kept external `url(...)` values | Client checked attribute names but not URL targets | incrementalSvg `external url()` test plus `test_external_url_targets_are_removed_from_presentation_attributes` |
+| Certificate went stale after manual edits | `setFinalSvg` left the measured generation certificate in the store | artifactUi edit-invalidation test; completion handler now sets the certificate after `setFinalSvg` |
+
+**Derived:** the published palette count and the certificate now come from the same visibility rules on all tested paths; no count claim is made from a value the measurer would ignore.
 
 ## Still unknown
 

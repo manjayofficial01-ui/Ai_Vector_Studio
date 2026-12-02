@@ -139,6 +139,20 @@ def test_client_allow_list_never_exceeds_server_allow_list() -> None:
     )
 
 
+def test_external_url_targets_are_removed_from_presentation_attributes() -> None:
+    payload = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs>'
+        '<rect width="10" height="10" fill="url(https://evil.example/x.png)" filter="url(#)"/>'
+        '<circle cx="5" cy="5" r="2" fill="url(#g)"/></svg>'
+    )
+    result = sanitize_svg(payload)
+    assert not result.errors
+    assert "evil.example" not in (result.svg or "")
+    assert 'filter="url(#)"' not in (result.svg or "")
+    assert 'fill="url(#g)"' in (result.svg or "")
+
+
 def test_qualified_attributes_survive_with_the_same_names() -> None:
     payload = (
         '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">'

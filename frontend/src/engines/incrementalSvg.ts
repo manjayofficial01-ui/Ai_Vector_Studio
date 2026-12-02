@@ -57,6 +57,16 @@ const ALLOWED_ATTRIBUTES = new Set([
 ]);
 
 const UNSAFE_VALUE = /(javascript\s*:|data\s*:|vbscript\s*:|@import|expression\s*\(|behavior\s*:)/i;
+const URL_REFERENCE = /url\s*\(\s*([^)]*)\)/gi;
+
+/** Mirror the server boundary: url() references must be local fragment ids. */
+function hasUnsafeUrl(value: string): boolean {
+  for (const match of value.matchAll(URL_REFERENCE)) {
+    const target = (match[1] ?? '').trim().replace(/^['"]|['"]$/g, '');
+    if (!target.startsWith('#') || target.length < 2) return true;
+  }
+  return false;
+}
 
 function localName(tag: string): string {
   const index = tag.lastIndexOf(':');
@@ -182,6 +192,7 @@ function sanitizeDocument(source: string, warnings: string[]): string {
         lower.startsWith('on') ||
         (!ALLOWED_ATTRIBUTES.has(name) && !ALLOWED_ATTRIBUTES.has(lower)) ||
         UNSAFE_VALUE.test(value) ||
+        hasUnsafeUrl(value) ||
         ((lower === 'href' || lower === 'xlink:href') && !value.startsWith('#'));
       if (unsafe) {
         element.removeAttributeNode(attribute);
