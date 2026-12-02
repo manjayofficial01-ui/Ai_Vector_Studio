@@ -1,5 +1,25 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-03 — automatic model discovery
+
+**Added**
+
+- `POST /api/v1/providers/discover-models` returns the models a provider base URL advertises. It accepts a base URL plus key, or a `provider_id` so editing reuses the key already stored server-side instead of asking for it again.
+- The Model identifier field now autocompletes from that catalogue. It fetches automatically ~700ms after the base URL looks usable (and again when the key is typed), exposes a refresh control, shows how many models are available, and keeps free-text entry for endpoints that do not implement `/models`.
+- `app/engines/providers/discovery.py` owns the probe: the existing SSRF guard, an OpenAI-style catalogue parser that also accepts bare lists and `models`/`result`/`items` wrappers, de-duplication, sorting and a 500-model cap.
+
+**Security**
+
+- The resolved credential is scrubbed from any upstream error text before it reaches the browser, so a provider that echoes the key in a 401 body cannot leak it into the UI.
+- Discovery is subject to the same URL rules as generation: `http` is refused for remote hosts and loopback/private addresses require `ALLOW_LOCAL_PROVIDERS=true`.
+
+**Verified**
+
+- Backend 59 → **70 tests**, including catalogue parsing, de-duplication, upstream error scrubbing, connection failure, empty catalogue, mock short-circuit, plain-HTTP rejection and the endpoint contract.
+- Frontend 30 → **33 tests**, covering auto-fetch after a base URL is entered, the failure path keeping manual entry usable, and no probe for mock providers.
+- Live check: a stand-in `/v1/models` endpoint returned three entries (one duplicate) and the UI listed two sorted, de-duplicated identifiers with the “2 available” hint.
+- The settings screenshot was re-captured against an isolated database seeded with mock providers only, so no third-party provider names appear in the public README.
+
 ## 2026-12-03 — clean screenshots and generation-mode label fix
 
 **Fixed**

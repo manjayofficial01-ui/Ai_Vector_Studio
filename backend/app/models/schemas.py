@@ -101,6 +101,33 @@ class ProviderTestResult(BaseModel):
     latency_ms: int | None = None
 
 
+class ModelDiscoveryRequest(BaseModel):
+    """Probe a provider base URL for the models it advertises."""
+
+    type: Literal["mock", "openai-compatible", "native-svg", "custom-rest"] = "openai-compatible"
+    base_url: str | None = None
+    api_key: str | None = Field(default=None, repr=False)
+    api_key_env: str | None = None
+    timeout_seconds: float | None = None
+    # When editing an existing provider the key stays on the server, so the
+    # browser sends the id instead of the credential.
+    provider_id: str | None = None
+
+
+class ModelOption(BaseModel):
+    id: str
+    display_name: str | None = None
+    modality: str | None = None
+    owned_by: str | None = None
+
+
+class ModelDiscoveryResult(BaseModel):
+    ok: bool
+    models: list[ModelOption] = Field(default_factory=list)
+    message: str | None = None
+    latency_ms: int | None = None
+
+
 class ProjectCreate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
 

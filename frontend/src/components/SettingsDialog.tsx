@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Check, PlugZap, Plus, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, PlugZap, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { Button, Field, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
 import { api } from '../api/client';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import type { Capabilities, Provider } from '../types';
+import type { Capabilities, ModelOption, Provider } from '../types';
 
 interface Props {
   open: boolean;
   onClose: () => void;
 }
+
+const LOOKS_LIKE_URL = /^https?:\/\/\S+$/i;
+const DISCOVER_DEBOUNCE_MS = 700;
 
 const EMPTY_FORM = {
   name: '',
@@ -40,6 +43,10 @@ export function SettingsDialog({ open, onClose }: Props) {
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string; capabilities?: Capabilities } | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [models, setModels] = useState<ModelOption[]>([]);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const discoverySeq = useRef(0);
   useDialogFocus(open);
 
   useEffect(() => {
@@ -54,11 +61,56 @@ export function SettingsDialog({ open, onClose }: Props) {
     }
   }, [open, setProviders, notify]);
 
+  const fetchModels = useCallback(async () => {
+    const base = form.base_url.trim();
+    if (form.type === 'mock' || !LOOKS_LIKE_URL.test(base)) return;
+
+    const seq = discoverySeq.current + 1;
+    discoverySeq.current = seq;
+    setDiscovering(true);
+    setDiscoverError(null);
+
+    try {
+      const result = await api.discoverModels({
+        type: form.type,
+        base_url: base,
+        api_key: form.api_key || undefined,
+        provider_id: editing ?? undefined,
+        timeout_seconds: form.timeout_seconds,
+      });
+      if (seq !== discoverySeq.current) return;
+      setModels(result.models);
+      if (!result.ok) setDiscoverError(result.message ?? 'No models were listed.');
+    } catch (error) {
+      if (seq !== discoverySeq.current) return;
+      setModels([]);
+      setDiscoverError((error as Error).message);
+    } finally {
+      if (seq === discoverySeq.current) setDiscovering(false);
+    }
+  }, [form.base_url, form.type, form.api_key, form.timeout_seconds, editing]);
+
+  // Auto-fetch once the base URL looks usable; typing the key retriggers it.
+  useEffect(() => {
+    if (!open) return;
+    if (form.type === 'mock' || !LOOKS_LIKE_URL.test(form.base_url.trim())) {
+      discoverySeq.current += 1;
+      setModels([]);
+      setDiscoverError(null);
+      setDiscovering(false);
+      return;
+    }
+    const timer = window.setTimeout(() => void fetchModels(), DISCOVER_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, fetchModels, form.base_url, form.type]);
+
   if (!open) return null;
 
   const choose = (provider: Provider) => {
     setEditing(provider.id);
     setConfirmDelete(false);
+    setModels([]);
+    setDiscoverError(null);
     setForm({
       name: provider.name,
       type: provider.type as Provider['type'],
@@ -82,6 +134,8 @@ export function SettingsDialog({ open, onClose }: Props) {
     setConfirmDelete(false);
     setForm(EMPTY_FORM);
     setTestResult(null);
+    setModels([]);
+    setDiscoverError(null);
   };
 
   const test = async () => {
@@ -194,9 +248,46 @@ export function SettingsDialog({ open, onClose }: Props) {
                   onChange={(event) => setForm({ ...form, base_url: event.target.value })}
                 />
               </Field>
-              <Field label="Model identifier">
-                <input className="vs-input" value={form.model_id} onChange={(event) => setForm({ ...form, model_id: event.target.value })} />
-              </Field>
+              <div>
+                <span className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-caption text-ink">Model identifier</span>
+                  <span className="text-micro text-muted" aria-live="polite">
+                    {discovering
+                      ? 'fetching…'
+                      : models.length
+                        ? `${models.length} available`
+                        : form.type === 'mock'
+                          ? 'not used'
+                          : 'auto-detected from the base URL'}
+                  </span>
+                </span>
+                <div className="flex gap-2">
+                  <input
+                    className="vs-input"
+                    list="provider-model-options"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={form.type === 'mock' ? 'not used' : 'model-id'}
+                    value={form.model_id}
+                    onChange={(event) => setForm({ ...form, model_id: event.target.value })}
+                  />
+                  <IconButton
+                    label="Fetch model list"
+                    onClick={() => void fetchModels()}
+                    disabled={discovering || form.type === 'mock' || !LOOKS_LIKE_URL.test(form.base_url.trim())}
+                  >
+                    <RefreshCw size={16} strokeWidth={1.75} className={discovering ? 'animate-spin' : undefined} />
+                  </IconButton>
+                </div>
+                <datalist id="provider-model-options">
+                  {models.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.display_name ?? model.id}
+                    </option>
+                  ))}
+                </datalist>
+                {discoverError && <p className="mt-1 text-micro leading-snug text-danger">{discoverError}</p>}
+              </div>
               <Field label="API key" hint="stored server-side">
                 <input
                   type="password"

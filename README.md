@@ -22,6 +22,7 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 - **Image ingestion** — PNG, JPEG, WebP, BMP and TIFF; signature validation, EXIF handling, pixel/size limits, drag-and-drop, clipboard paste and procedural samples.
 - **Model-agnostic providers** — deterministic mock, OpenAI-compatible multimodal chat, native image-to-SVG REST and custom REST adapters. Provider capabilities gate the UI.
+- **Automatic model discovery** — enter a base URL and API key and the model identifier autocompletes from the provider's own `/models` catalogue, with a refresh control and a manual fallback for endpoints that do not expose one. The probe reuses the stored key when editing, runs behind the same SSRF guard as generation, and never returns the credential.
 - **Real streaming** — SSE token/chunk streaming, live sanitized preview, stop, resume, bounded continuation takes and a circuit breaker.
 - **Editable SVG** — CodeMirror source editor, format/find/replace, layer tree, visibility/lock controls, property editing, reorder, duplicate and delete.
 - **Artifact contract** — deterministic colour-count enforcement, measured certificate (colours, nodes, paths, gradients, true-vector status, palette ΔE), accessible SVG semantics, optimiser and server-authored export provenance.
@@ -129,8 +130,8 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 
 ## Verification status
 
-- Backend: **59 tests passing**.
-- Frontend: **30 tests passing**, typecheck/lint clean, production build clean.
+- Backend: **70 tests passing**.
+- Frontend: **33 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
 - Windows NSIS installer 0.2.0 built; the bundled backend answers `/health` and `/api/v1/providers`; installer metadata, checksum and signature status verified.
 - Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.

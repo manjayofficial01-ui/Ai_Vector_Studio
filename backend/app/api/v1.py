@@ -19,6 +19,7 @@ from app.engines.fidelity import compare
 from app.engines.ingestion import ingest_image
 from app.engines.optimization import optimize
 from app.engines.preprocessing import preprocess_image
+from app.engines.providers.discovery import discover_models
 from app.engines.providers.registry import create_provider, provider_types
 from app.engines.provenance import build_provenance
 from app.engines.replay import build_replay
@@ -30,6 +31,8 @@ from app.models.schemas import (
     ExportRequest,
     GenerationCreate,
     GenerationOut,
+    ModelDiscoveryRequest,
+    ModelDiscoveryResult,
     ModelInfo,
     OptimizeRequest,
     ProjectCreate,
@@ -79,6 +82,20 @@ async def provider_types_route() -> list[str]:
 async def test_provider(payload: ProviderTestRequest) -> ProviderTestResult:
     provider = create_provider(payload.model_dump())
     return await provider.test_connection()
+
+
+@router.post("/providers/discover-models", response_model=ModelDiscoveryResult)
+async def discover_provider_models(payload: ModelDiscoveryRequest) -> ModelDiscoveryResult:
+    """List the models a provider base URL advertises, using the supplied key."""
+    data = payload.model_dump(mode="json")
+    stored_key: str | None = None
+    stored_key_env: str | None = None
+    if payload.provider_id and not payload.api_key and not payload.api_key_env:
+        current = await repo.get_provider(payload.provider_id)
+        if current is not None:
+            stored_key = current.get("api_key")
+            stored_key_env = current.get("api_key_env")
+    return await discover_models(data, stored_key, stored_key_env)
 
 
 @router.get("/providers")

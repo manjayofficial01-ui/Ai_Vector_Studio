@@ -160,3 +160,15 @@ Commit the rebrand, push `main` to `https://github.com/manjayofficial01-ui/Ai_Ve
 
 ## Exact next step (current)
 Commit and push the clean captures, then confirm the README renders them on GitHub.
+
+## Automatic model discovery and sanitized settings capture (2026-12-03, current session)
+
+- **Feature (observed):** `POST /api/v1/providers/discover-models` resolves the model catalogue behind a provider base URL. New module `app/engines/providers/discovery.py` reuses `validate_provider_url` (the generation SSRF guard), parses OpenAI-style `data` plus bare lists and `models`/`result`/`items` wrappers, de-duplicates, sorts and caps at 500 entries. Passing `provider_id` reuses the key already stored server-side so editing does not require re-entering it.
+- **Credential hygiene:** upstream error text is scrubbed against the resolved key before it leaves the process, so a provider that echoes the key in a 401 body cannot surface it in the UI.
+- **UI (observed):** the Model identifier field autocompletes from the catalogue via a `datalist`, fetches ~700ms after the base URL looks usable and again when the key is typed, shows “N available”, exposes a refresh control, and falls back to free text with an inline error when discovery fails.
+- **Verified:** backend **70 passed** (11 new), frontend **33 passed** (3 new), typecheck and build clean. Live run against a stand-in `/v1/models` returning three entries with one duplicate produced two sorted identifiers and the “2 available” hint in a real Chrome session; the stored-key path returned the same catalogue without a key in the request body.
+- **Screenshot sanitized:** `settings.png` was re-captured against an isolated database (`XKIRO_*` blanked so bootstrap does not seed) holding only “Deterministic mock” and “Offline mock”. The image contains no third-party provider names.
+- **Still unverified:** discovery against a real paid provider catalogue, screen-reader output, desktop GUI launch and Docker Compose.
+
+## Exact next step (current)
+Rebuild the bundled backend and installer so the shipped app contains discovery, replace the release asset, and push.

@@ -3,6 +3,7 @@ import type {
   Generation,
   GenerationSettings,
   ImageRecord,
+  ModelDiscoveryResult,
   Project,
   Provider,
   PublicConfig,
@@ -58,6 +59,11 @@ export const api = {
   updateProvider: (id: string, body: Partial<Provider>) =>
     request<Provider>(`/providers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteProvider: (id: string) => request<{ deleted: boolean }>(`/providers/${id}`, { method: 'DELETE' }),
+  discoverModels: (body: Record<string, unknown>) =>
+    request<ModelDiscoveryResult>('/providers/discover-models', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   testProvider: (body: Record<string, unknown>) =>
     request<{ ok: boolean; message: string; capabilities?: Capabilities; latency_ms?: number }>(
       '/providers/test',

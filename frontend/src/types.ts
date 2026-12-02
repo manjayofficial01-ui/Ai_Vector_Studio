@@ -30,6 +30,20 @@ export interface Provider {
   updated_at: string;
 }
 
+export interface ModelOption {
+  id: string;
+  display_name: string | null;
+  modality: string | null;
+  owned_by: string | null;
+}
+
+export interface ModelDiscoveryResult {
+  ok: boolean;
+  models: ModelOption[];
+  message: string | null;
+  latency_ms: number | null;
+}
+
 export interface Project {
   id: string;
   title: string;
