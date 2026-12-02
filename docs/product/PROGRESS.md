@@ -40,3 +40,32 @@ Run the application with a real configured multimodal endpoint, exercise the vis
 
 ## Evidence labels
 Claims use `observed`, `derived`, or `inferred`. Nothing untested is described as passing.
+
+## xKiro provider cycle (2026-12-02, later session)
+- **Observed:** live `GET /v1/models` returned 108 models. `qwen/qwen3.8-omni-flash:free`, `qwen/qwen3.8-max:free` and `sensenova/sensenova-6.8-flash-lite` are free vision chat models. `sensenova/sensenova-u1.5-lite` is an image-generation model and returns HTTP 400 on chat completions.
+- **Observed:** the existing adapter successfully generated a valid SVG from an image with Qwen Omni Flash, but ignored mid-stream error frames and omitted `stream_options.include_usage`. SenseNova 6.8 initially returned a mid-stream `service_unavailable` frame after 63 s; the old parser silently dropped it.
+- Implemented `backend/.env` server-side bootstrap: `XKIRO_BASE_URL`, `XKIRO_API_KEY`, `XKIRO_MODEL_IDS`. Startup fetches the live catalog, skips non-chat models and seeds providers with `api_key_env=XKIRO_API_KEY`; the raw key is not copied into SQLite or the browser.
+- Hardened `openai-compatible`: real chat probe in **Test connection**, catalog-derived capabilities, requested usage frames, explicit mid-stream error handling, and provider error details included in generation failures. Added per-model reasoning presets (`off` / `none`) to avoid long pre-content delays.
+- Fixed an SSE subscriber race: the broker now keeps a bounded event buffer and subscribes before replay, so `job.started` cannot be lost between persistence replay and live fan-out. Also fixed persisted-event replay to parse wire-shaped records (`jobId`) through `Event.from_wire()` instead of snake_case constructor arguments.
+- **Observed verification:** backend suite **32 passed** (24 original + 8 new); frontend **10 tests passed**, lint clean, production build clean. Live API runs through uvicorn completed with Qwen Omni Flash (117 deltas, 717-byte SVG), Qwen Max (96 deltas, 659-byte SVG) and SenseNova 6.8 Flash-Lite (39 deltas, 811-byte SVG), all in one take. Flash output validated `valid=true`, `complete=true`, zero issues; export produced 631 bytes of SVG; replay contained 117 frames. The invalid SenseNova U1.5 model was rejected by the provider test endpoint with the API's explanatory 400 message.
+
+## Exact next step
+Exercise the Electron/desktop GUI with the now-configured xKiro providers and verify Docker Compose with a running daemon. Backend inference, streaming, validation, replay and export are now verified with real provider output.
+
+## Desktop image-input cycle (2026-12-02, later session)
+
+- **Observed:** the packaged desktop app could not take an image from the native dialog. Reproduced in the real Electron app: `Refused to connect to 'data:image/png;base64,...' because it violates ... "connect-src 'self' ws: wss: http://127.0.0.1:*"` followed by `Uncaught (in promise) TypeError: Failed to fetch`. The failure was silent — no error, no upload, no notification. Cause: the renderer re-read a `data:` URL with `fetch()`, and the desktop CSP does not permit `data:` in `connect-src`.
+- **Fixed** by transferring the file's raw bytes over IPC as a `Uint8Array` instead of a base64 data URL, and building the `File` from those bytes in the renderer (with a base64 fallback that decodes via `atob`). Also added upload pre-flight validation (type, size against `GET /api/v1/config/public`) and surfaced every failure as a notification instead of swallowing it.
+- **Observed verification:** native dialog, drag and drop and clipboard paste all load an image in the real app (`sample.png loaded · 320×240`); the same three paths verified in the packaged build at `frontend/release-fixed/win-unpacked`. Frontend suite 19 tests (9 new), typecheck clean, backend suite 32 passed. Rebuilt package hash-verified against the fixed sources.
+- The image-input work is **not committed** — the working tree also holds the user's separate xKiro provider work, so the fix was left uncommitted rather than mixed into one commit.
+
+## Competitive research and Brain cycle (2026-12-02, later session)
+
+- **Reviewed** `docs/research/vector-art-competitive-research.pdf` — a 27-page competitive study of Adobe Illustrator, CorelDRAW, Vectorizer.AI, Inkscape and Vector Magic, with a 231-item feature inventory. The file arrived mis-named with a `.png` extension; it is a PDF (header `%PDF-1.4`).
+- **Evidence base created** in `docs/research/evidence/`: 31 competitor claims re-verified against live vendor documentation (26 confirmed, 4 partly confirmed, 1 contradicted — the CorelDRAW "preserves object hierarchy" claim is false); the 231-item inventory mapped item by item against the codebase with code pointers (29 implemented, 75 partial, 127 absent, 0 unknown); a market sweep for competitors and 2025-26 shifts the document misses.
+- **Delivered** `docs/product/BRAIN-BLUEPRINT.md` (Brain topology, weighted feature matrix, invariants, threat model, contract map, ADR and fitness-function register) and a rewritten `docs/product/RESEARCH.md` (cycle 2), plus a cycle 2 backlog of nine items in `ROADMAP.md`.
+- **Central finding:** the document's core requirement — a numeric colour count — is table stakes across all five competitors and entirely absent here (`color_simplification` is a boolean prompt string; nothing counts the output's colours). The document's Phase 01, however, describes a classical raster tracer, which this product deliberately is not; the inventory is a requirements catalogue, not an architecture to copy.
+- **Two code-level findings** from static analysis: the server's `ALLOWED_ATTRIBUTES` allow-list is defined but never applied (`backend/app/engines/svg_security.py:35`), so the exported SVG keeps attributes the client preview strips — preview and export disagree; and the generation path has no deterministic post-generation stage, so nothing measures what the product publishes.
+
+## Exact next step (current)
+Spike the load-bearing unknown behind the cycle 2 backlog: does a deterministic palette pass degrade model-authored geometry? Twenty existing artifacts quantized to 2, 8 and 16 colours, measuring node delta and visual delta, decides whether APP-017 is viable and whether the artifact contract is worth designing. Then commit the image-input fix separately from the xKiro work.
