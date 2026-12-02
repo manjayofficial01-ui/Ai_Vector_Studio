@@ -13,6 +13,7 @@ import { Button, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
 import { copyText, downloadText, exportPdf, exportRaster } from '../engines/export';
 import { api } from '../api/client';
+import { COLOR } from '../styles/colorTokens';
 
 interface Props {
   onNewProject: () => void;
@@ -91,7 +92,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           width: 2048,
           height: 2048,
           format: 'jpeg',
-          background: '#ffffff',
+          background: COLOR.neutral50,
           quality: 0.92,
         });
         notify('success', 'JPEG exported at 2048px');
@@ -109,32 +110,32 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
   };
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-panel px-3">
+    <header className="flex h-12 shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-panel px-2 md:gap-3 md:px-3">
       <div className="flex items-center gap-2">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="var(--accent)" />
-          <path d="M6 16.5 10 8l3.2 5.2L15.5 10l2.8 6.5" fill="none" stroke="var(--accent-ink)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M6 16.5 10 8l3.2 5.2L15.5 10l2.8 6.5" fill="none" stroke="var(--accent-ink)" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="text-dense font-semibold tracking-[-0.01em]">Vector Studio</span>
+        <span className="text-body font-medium tracking-[-0.02em] max-sm:hidden">Vector Studio</span>
       </div>
 
       <div className="h-5 w-px bg-border" />
 
-      <div className="flex min-w-0 items-center gap-1.5">
-        <span className="max-w-[180px] truncate text-dense text-muted">{project?.title ?? 'No project'}</span>
-        <IconButton label="New project" onClick={onNewProject}>
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="max-w-[180px] truncate text-dense text-muted max-md:hidden">{project?.title ?? 'No project'}</span>
+        <IconButton label="New project" className="max-sm:hidden" onClick={onNewProject}>
           <FilePlus2 size={16} strokeWidth={1.75} />
         </IconButton>
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <div className="flex items-center gap-1.5 rounded-sm border border-border bg-canvas px-2">
+        <div className="flex items-center gap-2 rounded-sm border border-control bg-canvas px-2">
           <StatusDot tone={busy ? 'busy' : active && status === 'error' ? 'error' : active ? 'success' : 'idle'} />
           <select
             aria-label="Model"
             value={providerId ?? ''}
             onChange={(event) => setProviderId(event.target.value || null)}
-            className="h-8 max-w-[220px] bg-transparent text-dense text-ink outline-none"
+            className="h-10 max-w-[96px] bg-transparent text-dense text-ink sm:max-w-[140px] md:max-w-[220px]"
           >
             <option value="">No model configured</option>
             {providers.map((provider) => (
@@ -147,15 +148,29 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         </div>
 
         <div className="relative">
-          <Button onClick={() => setMenuOpen((open) => !open)} icon={<Download size={15} strokeWidth={1.75} />} disabled={!document || exporting}>
-            Export
-            <ChevronDown size={13} strokeWidth={1.75} />
+          <Button aria-label="Export" onClick={() => setMenuOpen((open) => !open)} icon={<Download size={16} strokeWidth={1.75} />} disabled={!document || exporting}>
+            <span className="max-md:hidden">Export</span>
+            <ChevronDown size={16} strokeWidth={1.75} className="max-md:hidden" />
           </Button>
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-9 z-30 w-56 rounded-md border border-border bg-surface p-1 shadow-e2"
+              className="absolute right-0 top-10 z-30 w-56 rounded-md border border-control bg-surface p-1 shadow-e2"
               onMouseLeave={() => setMenuOpen(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setMenuOpen(false);
+                  return;
+                }
+                if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+                event.preventDefault();
+                const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+                const current = items.indexOf(window.document.activeElement as HTMLButtonElement);
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+                  : event.key === 'ArrowDown' ? (current + 1) % items.length
+                  : (current - 1 + items.length) % items.length;
+                items[next]?.focus();
+              }}
             >
               {[
                 ['copy', 'Copy SVG source'],
@@ -168,10 +183,11 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
                 ['pdf', 'PDF — via print (vector)'],
                 ['raw', 'Raw generation text'],
                 ['project', 'Project JSON'],
-              ].map(([kind, label]) => (
+              ].map(([kind, label], index) => (
                 <button
                   key={kind}
                   role="menuitem"
+                  autoFocus={index === 0}
                   type="button"
                   onClick={() => void runExport(kind)}
                   className="flex h-8 w-full items-center rounded-sm px-2 text-left text-dense text-ink hover:bg-border"
@@ -183,13 +199,13 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           )}
         </div>
 
-        <IconButton label="Copy SVG" onClick={() => void runExport('copy')} disabled={!document}>
+        <IconButton label="Copy SVG" className="max-md:hidden" onClick={() => void runExport('copy')} disabled={!document}>
           <Copy size={16} strokeWidth={1.75} />
         </IconButton>
-        <IconButton label="Download SVG" onClick={() => void quickDownload()} disabled={!document}>
+        <IconButton label="Download SVG" className="max-md:hidden" onClick={() => void quickDownload()} disabled={!document}>
           <Download size={16} strokeWidth={1.75} />
         </IconButton>
-        <IconButton label="Settings" onClick={onOpenSettings}>
+        <IconButton label="Settings" className="max-md:hidden" onClick={onOpenSettings}>
           <Settings2 size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton

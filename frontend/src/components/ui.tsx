@@ -4,14 +4,14 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-ink hover:bg-accent-hover border border-transparent font-semibold',
-  secondary: 'bg-surface text-ink hover:bg-border border border-border font-medium',
+  primary: 'bg-accent text-accent-ink hover:bg-accent-hover active:bg-accent-hover border border-transparent font-bold',
+  secondary: 'bg-surface text-ink hover:bg-border-subtle border border-control font-medium',
   ghost: 'bg-transparent text-muted hover:text-ink hover:bg-surface border border-transparent',
   danger: 'bg-transparent text-danger hover:bg-danger hover:text-canvas border border-danger font-medium',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 px-3 text-dense gap-1.5 rounded-sm',
+  sm: 'h-8 px-3 text-dense gap-2 rounded-sm',
   md: 'h-10 px-4 text-body gap-2 rounded-md',
 };
 
@@ -25,7 +25,7 @@ export function Button({ variant = 'secondary', size = 'sm', icon, className = '
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center whitespace-nowrap transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center whitespace-nowrap transition-colors duration-fast active:translate-y-px active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...rest}
     >
       {icon}
@@ -46,10 +46,10 @@ export function IconButton({ label, active = false, className = '', children, ..
       title={label}
       aria-label={label}
       aria-pressed={active}
-      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border transition-colors duration-fast after:absolute after:-inset-1.5 after:content-[''] disabled:cursor-not-allowed disabled:opacity-40 ${
         active
           ? 'border-accent bg-accent text-accent-ink'
-          : 'border-transparent text-muted hover:border-border hover:bg-surface hover:text-ink'
+          : 'border-transparent text-muted hover:border-control hover:bg-surface hover:text-ink'
       } ${className}`}
       {...rest}
     >
@@ -66,7 +66,7 @@ export function Panel({ title, action, children, className = '' }: {
 }) {
   return (
     <section className={`border-b border-border ${className}`}>
-      <div className="flex h-9 items-center justify-between px-4">
+      <div className="flex h-10 items-center justify-between px-4">
         <h2 className="vs-label">{title}</h2>
         {action}
       </div>
@@ -78,7 +78,7 @@ export function Panel({ title, action, children, className = '' }: {
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 flex items-center justify-between gap-2">
+      <span className="mb-2 flex items-center justify-between gap-2">
         <span className="text-caption text-ink">{label}</span>
         {hint && <span className="text-micro text-muted">{hint}</span>}
       </span>
@@ -94,7 +94,7 @@ export function Toggle({ checked, onChange, label, disabled = false }: {
   disabled?: boolean;
 }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-dense text-ink">
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-dense text-ink">
       <span>{label}</span>
       <input
         type="checkbox"
@@ -136,7 +136,7 @@ export function EmptyState({ icon, title, body, action }: {
         {icon}
       </div>
       <div>
-        <h3 className="text-lead font-semibold text-ink">{title}</h3>
+        <h3 className="text-lead font-bold text-ink">{title}</h3>
         <p className="mx-auto mt-1 max-w-sm text-dense text-muted">{body}</p>
       </div>
       {action}
