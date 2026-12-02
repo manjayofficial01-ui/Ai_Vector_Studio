@@ -79,5 +79,17 @@ Spike the load-bearing unknown behind the cycle 2 backlog: does a deterministic 
 - **Observed verification:** backend **51 passed** (`pytest -q`, no warnings); frontend **24 passed**, `npm run lint` clean, `npm run build` successful. New API integration test asserts the certificate/export metadata and that a configured API key never leaves the server.
 - **Not verified:** real-provider colour fidelity after enforcement, manual screen-reader check, Docker daemon and GUI launch. APP-019, APP-023 and APP-025 remain proposed.
 
-## Exact next step (current)
+## Exact next step (at artifact-contract close)
 Run the independent review over the committed diff, then verify with a real multimodal endpoint (and the desktop GUI when available) that the certificate panel and constrained palettes behave on genuine model output. No further code change is pending from the research backlog.
+
+## Independent review and verification cycle (2026-12-02, current session)
+
+- **Preserved work first:** committed the uncommitted artifact-contract cycle as `fb3bc53` on `modernize/2026-12-02` after fixing two regressions found by a fresh test run: a direct SVG export crashed when no provenance block existed, and a phantom `<line>` fill made the quantiser's count disagree with the certificate.
+- **Independent review (observed):** a fresh reviewer with only the diff and the cycle-2 acceptance criteria found no P0, three P1 (missing `<desc>` on exports, transparent gradient stops counted as visible palette entries, preview/export `url(...)` mismatch), one P2 (stale certificate after manual edits) and one stale-record issue. All were fixed with regression tests and committed as `c2786bc`.
+- **Observed verification after fixes:** backend **59 passed** (`pytest --basetemp=.pytest-basetemp`); frontend **26 passed**, lint clean, production build successful (index chunk 232.80 kB / 71.88 kB gzip). Review details and regression locks are in `VALIDATION.md`.
+- **Live HTTP verification (observed, mock provider):** project upload, constrained generation (`color_mode=max`, `color_count=3`, `optimize_preset=balanced`) and export completed over uvicorn. Certificate schema `vector-studio/artifact/1`, requested 3 / actual `after_opaque` 3, `colors.opaque == palette.after_opaque`, role/title/desc present, provenance and certificate metadata embedded, no API-key material in the export. The warning about four RGBA values is correct: one translucent tint is preserved and does not consume a target slot.
+- **Live multimodal verification (blocked, not failed product test):** a real generation with `qwen/qwen3.8-omni-flash:free` returned HTTP 429 `free_token_quota_exceeded` ("You've reached today's free-model token quota"). No certificate was produced because the provider never returned output. Other free models were not tried; switching to a paid model would be a new cost and was not done. Real-provider palette fidelity remains **UNVERIFIED**.
+- **Still unverified:** desktop GUI launch and screen-reader check, Docker Compose with a running daemon, and real-provider colour fidelity. APP-019, APP-023 and APP-025 remain proposed.
+
+## Exact next step (current)
+Wait for the free-model quota to reset (or get explicit approval to use a paid endpoint), then rerun the constrained generation against a real vision model and inspect the certificate, export metadata and palette warning. After that, exercise the Electron GUI and Docker Compose if those environments become available. No code change is pending; no publish or deploy has been attempted.

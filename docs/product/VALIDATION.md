@@ -52,5 +52,5 @@ A fresh reviewer saw only the committed diff and the cycle-2 acceptance criteria
 
 ## Still unknown
 
-- Model-level colour fidelity after enforcement for real providers (only the deterministic mock provider was available in this environment).
+- Model-level colour fidelity after enforcement for real providers. **Observed 2026-12-02:** a live generation with `qwen/qwen3.8-omni-flash:free` was rejected with HTTP 429 `free_token_quota_exceeded` before producing output, so no real-provider certificate exists. Only the deterministic mock provider was exercised over live HTTP. Switching to a paid model would require explicit approval and was not done.
 - Whether users prefer `max` or `exact` as the default once the control is exposed; the product keeps `unlimited` as the compatibility-preserving default.
