@@ -31,3 +31,6 @@ backend/data/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Internal workspace data
+.workbuddy-ai/
