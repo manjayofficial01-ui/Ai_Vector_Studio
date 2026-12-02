@@ -130,9 +130,9 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 ## Verification status
 
 - Backend: **59 tests passing**.
-- Frontend: **29 tests passing**, typecheck/lint clean, production build clean.
-- Browser renders verified at 1536/1280/1024/768/500 px window widths.
-- Windows NSIS installer 0.2.0 built and the bundled backend smoke-tested.
+- Frontend: **30 tests passing**, typecheck/lint clean, production build clean.
+- Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
+- Windows NSIS installer 0.2.0 built; the bundled backend answers `/health` and `/api/v1/providers`; installer metadata, checksum and signature status verified.
 - Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
 
 ## Author / Publisher
