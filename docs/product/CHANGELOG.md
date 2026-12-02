@@ -1,5 +1,25 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-03 — 0.2.0 desktop build
+
+**Added**
+
+- Windows NSIS installer target for the current Electron shell.
+- Three graphic-design regression tests covering empty-state hierarchy, neutral empty Code state and wrapped Settings actions.
+
+**Changed**
+
+- Rebuilt the UI around the 0.2.0 token and typography system: 16px body, six-step type scale, tinted OKLCH neutrals, semantic control borders and a tinted focus ring.
+- Responsive shell: sidebar and Vectorize action appear from `md`; Settings remains reachable at narrow widths; tab labels collapse to icons; drawer scrims close the mobile panels.
+- Accessibility and interaction: dialog focus trap/restore, tab ARIA semantics, keyboard export menu, visible model-select focus, two-step provider deletion and larger icon hit areas.
+- Design-audit follow-up: wrapped Settings action row, neutral “No document” Code state and 20px empty-state titles.
+
+**Verified**
+
+- Frontend: 29 tests passing, lint clean, production build successful.
+- Backend: 59 tests passing.
+- Browser renders inspected at 1536/1280/1024/768/500px window widths; fixes re-rendered in Chrome.
+
 ## 2026-12-02 — APP-017, APP-018, APP-020, APP-021, APP-022, APP-024
 
 **Added**

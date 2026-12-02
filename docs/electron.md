@@ -74,6 +74,7 @@ Projects, images and SQLite live under `<user data>/data/`. API keys remain in t
 - `npm run electron:pack` produced `frontend/release/win-unpacked/Vector Studio.exe` with `resources/app.asar`, `resources/backend` and `resources/frontend-dist`. A repack with the bundled backend used a fresh output directory (`frontend/release-final/win-unpacked`) because the first output's `app.asar` was held by another process in this environment.
 - `package_backend.py` produced `backend/runtime/vector-studio-backend.exe`; launched standalone with `--host/--port`, it answered `/health`, served the packaged SPA at `/` and served `/api/v1/providers`.
 - Renderer typecheck, 10 frontend tests and the Vite production build pass after the Electron integration.
+- **0.2.0 installer (observed 2026-12-03):** `npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis` produced `frontend/release-0.2.0/Vector Studio Setup 0.2.0.exe` (126 MB). The bundled backend was rebuilt first and answered `/health` and `/api/v1/providers` on a smoke-test port. The installer is unsigned (`NotSigned`); no signing certificate is configured.
 
 ## Image input
 

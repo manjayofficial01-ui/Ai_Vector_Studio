@@ -1,6 +1,6 @@
 [project]
 name = "vector-studio-backend"
-version = "0.1.0"
+version = "0.2.0"
 description = "Model-agnostic AI image-to-vector reconstruction backend"
 requires-python = ">=3.11"
 dependencies = [

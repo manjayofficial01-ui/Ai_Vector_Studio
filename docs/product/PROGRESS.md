@@ -123,5 +123,16 @@ Obtain a clean 375px/320px device-toolbar capture and a screen-reader session to
 - **Derived score:** graphic-design audit 79/100 → **86/100**, coverage 88%, no open P0 or P1 from that audit.
 - **Still unverified:** exact 375px/320px CSS renders, screen-reader output, light/dark visual diff, 60-30-10 distribution, real-provider generation, desktop GUI launch and Docker Compose.
 
-## Exact next step (current)
+## Exact next step (before packaging)
 Obtain a clean 375px/320px device-toolbar capture and a screen-reader session. All audit-driven code changes are applied and verified in the rendered states available here; the remaining blockers are environmental (browser extension, quota, GUI and Docker daemon).
+
+## 0.2.0 desktop packaging (2026-12-03, current session)
+
+- **Version bumped:** frontend `package.json`/lockfile and backend `pyproject.toml` are `0.2.0`; changelog updated.
+- **Backend rebuilt:** `backend/runtime/vector-studio-backend.exe` rebuilt from the current source, then smoke-tested on port 8124; `/health` and `/api/v1/providers` returned 200.
+- **Installer built:** `frontend/release-0.2.0/Vector Studio Setup 0.2.0.exe`, 126 MB (131,946,510 bytes), NSIS x64, ProductVersion/FileVersion `0.2.0`.
+- **Observed:** installer SHA-256 `e01eee00b8951c8a4f3c6b0dda04ca81eeea2b421da96cfb38dcdf6180a45805`; signature status `NotSigned` because no certificate is configured. Packaged resources contain the rebuilt backend and current `app.asar`/`frontend-dist`.
+- **Not verified:** installation on a clean machine, GUI launch from the installed app, and code signing. The installer artifact is local and ignored by git.
+
+## Exact next step (current)
+Hand over the local installer and, when a clean Windows environment is available, perform an install-and-launch smoke test. Signing requires a certificate and explicit approval; no publish or deployment has been attempted.
