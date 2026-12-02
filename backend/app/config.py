@@ -14,7 +14,7 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
-    app_name: str = "Vector Studio"
+    app_name: str = "Ai_Vector_Studio"
     api_prefix: str = "/api/v1"
     data_dir: Path = Field(default=Path("data"))
     database_path: Path = Field(default=Path("data/vector-studio.db"))

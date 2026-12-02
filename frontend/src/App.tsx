@@ -48,13 +48,13 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
   useDialogFocus(true);
   return (
     <div className="vs-scrim fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Help and about">
-      <div className="w-full max-w-lg rounded-lg border border-border bg-panel p-5 shadow-e3">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-panel p-5 shadow-e3">
         <div className="flex items-center justify-between">
-          <h2 className="text-h3 font-bold">About Vector Studio</h2>
+          <h2 className="text-h3 font-bold">About Ai_Vector_Studio</h2>
           <IconButton label="Close" onClick={onClose}><X size={16} strokeWidth={1.75} /></IconButton>
         </div>
         <p className="mt-3 text-dense leading-relaxed text-muted">
-          Vector Studio reconstructs raster images as structured, editable SVG using any configured multimodal model.
+          Ai_Vector_Studio reconstructs raster images as structured, editable SVG using any configured multimodal model.
           The model adapter is server-side and replaceable; the editor and renderer never depend on a specific provider.
         </p>
         <h3 className="vs-label mt-5">Workflow</h3>
@@ -73,6 +73,27 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           Fidelity metrics are descriptive, not a semantic accuracy score. No model weights are bundled;
           real inference requires a configured endpoint. WebM export depends on browser codec support.
         </p>
+        <h3 className="vs-label mt-5">Author and license</h3>
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-dense">
+          <dt className="text-muted">Author</dt>
+          <dd className="text-ink">Manjay Dongol</dd>
+          <dt className="text-muted">Country</dt>
+          <dd className="text-ink">Nepal</dd>
+          <dt className="text-muted">License</dt>
+          <dd className="text-ink">MIT</dd>
+          <dt className="text-muted">Website</dt>
+          <dd>
+            <a
+              href="https://github.com/manjayofficial01-ui/Ai_Vector_Studio"
+              target="_blank"
+              rel="noreferrer"
+              className="break-all text-accent underline decoration-accent/40 underline-offset-2"
+            >
+              github.com/manjayofficial01-ui/Ai_Vector_Studio
+            </a>
+          </dd>
+        </dl>
+        <p className="mt-3 text-caption text-muted">© 2026 Manjay Dongol. Released under the MIT License.</p>
       </div>
     </div>
   );

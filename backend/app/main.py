@@ -1,4 +1,4 @@
-"""Vector Studio FastAPI application."""
+"""Ai_Vector_Studio FastAPI application."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import __version__
 from app.api.v1 import router
 from app.config import settings
 from app.core.errors import AppError, app_error_handler
@@ -29,8 +30,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Vector Studio API",
-    version="0.1.0",
+    title="Ai_Vector_Studio API",
+    version=__version__,
     description="Model-agnostic AI image-to-vector reconstruction API",
     lifespan=lifespan,
 )
@@ -49,7 +50,7 @@ app.include_router(router)
 
 @app.get("/health")
 async def health() -> JSONResponse:
-    return JSONResponse({"status": "ok", "service": "vector-studio", "version": "0.1.0"})
+    return JSONResponse({"status": "ok", "service": "ai-vector-studio", "version": __version__})
 
 
 @app.get("/api/v1/config/public")

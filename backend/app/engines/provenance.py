@@ -17,7 +17,7 @@ from app.engines.svg_security import localname, parse_xml, sanitize_svg
 PROVENANCE_SCHEMA = "vector-studio/provenance/1"
 PROVENANCE_ID = "vs-provenance"
 CERTIFICATE_ID = "vs-certificate"
-GENERATOR = "Vector Studio"
+GENERATOR = "Ai_Vector_Studio"
 
 ALLOWED_PROVENANCE_KEYS = frozenset(
     {

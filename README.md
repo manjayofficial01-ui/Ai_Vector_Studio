@@ -1,80 +1,148 @@
-# Vector Studio
+# Ai_Vector_Studio
 
-A model-agnostic, local-first AI image-to-vector reconstruction studio. Upload an image, stream a real SVG generation from a configurable multimodal model, watch the artwork render progressively, then inspect, edit, replay and export the result.
+Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
-This is an independent product. It is inspired by the interaction patterns of Baidu's Unlimited-SVG Works, but contains no model weights, no copied code, and no claim of reproducing that model's neural architecture.
+![License](https://img.shields.io/badge/license-MIT-green)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-## What is implemented
+![Ai_Vector_Studio workspace](docs/product/live-test/1280-css-after-audit.png)
 
-- **Image ingestion** — signature validation, EXIF handling, pixel/size bombs, original bytes preserved, drag-drop, browse, clipboard paste, procedural samples.
-- **Preprocessing** — reference-compatible 2048² gray-padded profile plus square and alpha-preserving profiles, full transform metadata.
-- **Providers** — deterministic mock, OpenAI-compatible multimodal chat completions, native image-to-SVG REST adapter, custom REST. Capabilities are declared and gate UI controls.
-- **Generation** — true token/chunk streaming over SSE, typed events with monotonic sequence numbers, stop, resume, bounded continuation takes, circuit breaker.
-- **Rendering** — incremental tokenizer produces a sanitized temporary preview; the canonical buffer is never modified.
-- **SVG engines** — strict defusedxml sanitization, validation, repair, semantic layer tree, three optimization presets, visual fidelity diagnostics, export profiles.
-- **Artifact contract** — optional deterministic colour-count enforcement, optimiser inside the generation path, accessible SVG semantics, a measured artifact certificate (colours, nodes, paths, gradient use, true-vector status, palette ΔE) and server-authored export provenance with no credentials.
-- **Workspace** — CodeMirror source editor, layer tree and property editing, before/after comparison, genuine stream replay with WebM export, light/dark themes.
-- **Persistence** — SQLite projects, images, generations, events, revisions, checkpoints. No API keys in project files.
-- **Tests** — 59 backend tests and 29 frontend tests passing at the time of writing, including a full mock pipeline, unsafe-SVG rejection, palette property tests, export-provenance checks and responsive design regressions.
+## Screenshots
 
-## Desktop app (Electron)
+| Workspace | Settings |
+|---|---|
+| ![Workspace](docs/product/live-test/1280-css-after-audit.png) | ![Settings](docs/product/live-test/1280-settings-after-audit.png) |
 
-The same workspace also runs as a native desktop application with a managed backend process, native file dialogs, a persistent window layout and an offline font bundle.
+| Code view | Responsive shell |
+|---|---|
+| ![Code view](docs/product/live-test/1280-code-after-audit.png) | ![Responsive](docs/product/live-test/768.png) |
 
-```bash
-cd frontend
-npm install
-npm run electron:dev          # Vite + Electron + backend
-npm run electron:build        # installer in frontend/release/
+## Features
+
+- **Image ingestion** — PNG, JPEG, WebP, BMP and TIFF; signature validation, EXIF handling, pixel/size limits, drag-and-drop, clipboard paste and procedural samples.
+- **Model-agnostic providers** — deterministic mock, OpenAI-compatible multimodal chat, native image-to-SVG REST and custom REST adapters. Provider capabilities gate the UI.
+- **Real streaming** — SSE token/chunk streaming, live sanitized preview, stop, resume, bounded continuation takes and a circuit breaker.
+- **Editable SVG** — CodeMirror source editor, format/find/replace, layer tree, visibility/lock controls, property editing, reorder, duplicate and delete.
+- **Artifact contract** — deterministic colour-count enforcement, measured certificate (colours, nodes, paths, gradients, true-vector status, palette ΔE), accessible SVG semantics, optimiser and server-authored export provenance.
+- **Compare and replay** — side-by-side, slider, overlay and difference views; replay of the actual streamed generation with WebM export where supported.
+- **Export profiles** — SVG, compact SVG, browser SVG, PNG, JPEG, PDF via print, raw model text and project JSON.
+- **Desktop app** — Electron shell with sandboxed preload, native file dialogs, persistent window state, offline font bundle and bundled FastAPI backend.
+- **Local persistence** — SQLite projects, images, generations, events, revisions and checkpoints. API keys stay server-side.
+- **Accessible UI** — keyboard focus management, tab semantics, visible focus rings, measured WCAG AA contrast, light/dark themes and reduced-motion support.
+
+## Installation
+
+### Windows installer
+
+1. Download `Ai_Vector_Studio Setup 0.2.0.exe` from the release artifacts.
+2. Run the installer and choose an installation directory.
+3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
+
+The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
+
+SHA-256 for the 0.2.0 installer:
+
+```text
+e01eee00b8951c8a4f3c6b0dda04ca81eeea2b421da96cfb38dcdf6180a45805
 ```
 
-See [docs/electron.md](docs/electron.md) for packaging, data locations and security details.
+### Run from source
 
-## Quick start
-
-```bash
-cp .env.example .env
-docker compose up --build
-# open http://localhost:5173
-```
-
-Without Docker:
+Prerequisites: Git, Node.js 20+, Python 3.11+ and (recommended) `uv`.
 
 ```bash
+git clone https://github.com/manjayofficial01-ui/Ai_Vector_Studio.git
+cd Ai_Vector_Studio
+
+# Backend
 cd backend
 python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[test]"   # Windows
-.venv/bin/python -m pip install -e ".[test]"       # macOS/Linux
+.venv/Scripts/python -m pip install -e ".[test]"    # Windows
+# .venv/bin/python -m pip install -e ".[test]"      # macOS / Linux
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 
+# Frontend (new terminal)
 cd ../frontend
 npm install
 npm run dev
 ```
 
-See [docs/installation.md](docs/installation.md) for details and [docs/custom-models.md](docs/custom-models.md) for provider setup.
+Open `http://127.0.0.1:5173`.
 
-## First run
+### Docker
 
-1. Open **Settings** → add the **Deterministic mock** provider. It is clearly labelled as mock and needs no credentials.
-2. Upload a sample image or drop your own.
-3. Click **Vectorize**. The Preview tab renders real vector elements as they stream.
-4. Switch to **Code**, **Replay** and **Compare**; edit layers; export SVG.
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-To use a real model, add an OpenAI-compatible or native provider with its base URL, model id and credential. Credentials stay server-side and are masked in every response. For xKiro, you can instead set `XKIRO_BASE_URL`, `XKIRO_API_KEY` and `XKIRO_MODEL_IDS` in `backend/.env`; valid chat models are seeded at startup with an environment reference rather than a stored secret.
+Open `http://localhost:5173`.
 
-## Documentation
+## Quick start
 
-- [Architecture](ARCHITECTURE.md)
-- [Installation](docs/installation.md)
-- [API reference](docs/api.md)
-- [Custom model integration](docs/custom-models.md)
-- [Limitations](docs/limitations.md)
-- [Electron desktop build](docs/electron.md)
-- [Design system](docs/product/DESIGN-SYSTEM.md)
-- [Roadmap and verification status](docs/product/ROADMAP.md)
-- [Artifact-contract validation](docs/product/VALIDATION.md)
+1. Open **Settings** and add the **Deterministic mock** provider, or configure a real multimodal endpoint.
+2. Upload an image or choose a sample.
+3. Click **Vectorize**.
+4. Inspect **Preview**, **Code**, **Replay** and **Compare**.
+5. Edit layers or source, then export SVG, PNG, JPEG or PDF.
 
-## Honest status
+Mock mode is deterministic and is not AI. Real inference requires a configured provider; no model weights are bundled.
 
-Mock generation, streaming, validation, editing, replay and export are implemented and tested. The OpenAI-compatible adapter is now verified against live xKiro endpoints: three vision chat models produced validated SVG through real streamed inference. Electron GUI launch and Docker Compose runtime remain unverified in this environment. See [docs/limitations.md](docs/limitations.md) for the complete list of partial and untested features.
+## Configuration
+
+Provider credentials stay in the backend database and are never exposed to the renderer. For xKiro-compatible endpoints, set the server-side environment variables:
+
+```env
+XKIRO_BASE_URL=
+XKIRO_API_KEY=
+XKIRO_MODEL_IDS=
+```
+
+See [docs/custom-models.md](docs/custom-models.md) for adapter details.
+
+## Build the desktop installer
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[desktop]"
+.venv/Scripts/python package_backend.py
+
+cd ../frontend
+npm install
+npm run electron:build
+```
+
+The installer is written to `frontend/release/`. To choose a separate output directory:
+
+```bash
+npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
+```
+
+## Tech stack
+
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Zustand, CodeMirror 6, Lucide icons.
+- **Backend:** FastAPI, Pydantic, aiosqlite, Pillow, NumPy, defusedxml, httpx, Uvicorn.
+- **Desktop:** Electron 33 with context isolation, sandboxed preload and native IPC.
+- **Testing:** Vitest + Testing Library; pytest.
+
+## Verification status
+
+- Backend: **59 tests passing**.
+- Frontend: **29 tests passing**, typecheck/lint clean, production build clean.
+- Browser renders verified at 1536/1280/1024/768/500 px window widths.
+- Windows NSIS installer 0.2.0 built and the bundled backend smoke-tested.
+- Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
+
+## Author / Publisher
+
+**Manjay Dongol**  
+Country: **Nepal**  
+Website: [github.com/manjayofficial01-ui/Ai_Vector_Studio](https://github.com/manjayofficial01-ui/Ai_Vector_Studio)
+
+## License
+
+Released under the **MIT License**. See [LICENSE](LICENSE).
+
+Copyright © 2026 Manjay Dongol.

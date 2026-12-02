@@ -99,7 +99,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         return;
       }
       if (kind === 'pdf') {
-        exportPdf(document, project?.title ?? 'Vector Studio');
+        exportPdf(document, project?.title ?? 'Ai_Vector_Studio');
         notify('info', 'Print dialog opened — choose Save as PDF');
       }
     } catch (error) {
@@ -116,7 +116,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           <rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="var(--accent)" />
           <path d="M6 16.5 10 8l3.2 5.2L15.5 10l2.8 6.5" fill="none" stroke="var(--accent-ink)" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="whitespace-nowrap text-body font-medium tracking-[-0.02em] max-sm:hidden">Vector Studio</span>
+        <span className="whitespace-nowrap text-body font-medium tracking-[-0.02em] max-sm:hidden">Ai_Vector_Studio</span>
       </div>
 
       <div className="h-5 w-px bg-border" />

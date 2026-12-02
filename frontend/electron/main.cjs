@@ -7,6 +7,8 @@ const fsp = require('node:fs/promises');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 
+app.setName('Ai_Vector_Studio');
+
 const DEV_URL = process.env.VECTOR_STUDIO_DEV_URL || 'http://127.0.0.1:5173';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BACKEND_LOG_LIMIT = 200;
@@ -55,8 +57,8 @@ function resolveBackend() {
   if (app.isPackaged) {
     const source = path.join(process.resourcesPath, 'backend');
     const executable = process.platform === 'win32'
-      ? 'vector-studio-backend.exe'
-      : 'vector-studio-backend';
+      ? 'ai-vector-studio-backend.exe'
+      : 'ai-vector-studio-backend';
     const bundled = path.join(source, 'runtime', executable);
     if (fs.existsSync(bundled)) {
       return { command: bundled, args: [], cwd: source, source, bundled: true };
@@ -248,14 +250,17 @@ function buildMenu() {
       label: 'Help',
       submenu: [
         {
-          label: 'About Vector Studio',
+          label: 'About Ai_Vector_Studio',
           click: () => {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
-              title: 'Vector Studio',
-              message: `Vector Studio ${app.getVersion()}`,
+              title: 'Ai_Vector_Studio',
+              message: `Ai_Vector_Studio ${app.getVersion()}`,
               detail:
                 'Model-agnostic AI image-to-vector reconstruction.\n' +
+                'Author/Publisher: Manjay Dongol · Nepal\n' +
+                'License: MIT\n' +
+                'Website: https://github.com/manjayofficial01-ui/Ai_Vector_Studio\n' +
                 `Backend: ${backendUrl}\n` +
                 'Mock mode is deterministic and is not AI.',
               buttons: ['OK'],
@@ -351,7 +356,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    title: 'Vector Studio',
+    title: 'Ai_Vector_Studio',
     backgroundColor: '#0B0D10',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -372,7 +377,7 @@ function createWindow() {
 
   const target = app.isPackaged ? backendUrl : DEV_URL;
   mainWindow.loadURL(target).catch((error) => {
-    dialog.showErrorBox('Vector Studio', `Could not load ${target}: ${error.message}`);
+    dialog.showErrorBox('Ai_Vector_Studio', `Could not load ${target}: ${error.message}`);
   });
 }
 
@@ -393,7 +398,7 @@ app.whenReady().then(async () => {
     await startBackend();
     createWindow();
   } catch (error) {
-    dialog.showErrorBox('Vector Studio failed to start', error.message);
+    dialog.showErrorBox('Ai_Vector_Studio failed to start', error.message);
     app.quit();
   }
 });

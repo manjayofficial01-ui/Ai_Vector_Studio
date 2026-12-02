@@ -1,6 +1,6 @@
 # Electron desktop build
 
-Vector Studio ships two front ends from one codebase: the browser app and an Electron desktop app. The desktop shell owns the window and native integrations; all reconstruction logic stays in the existing FastAPI backend.
+Ai_Vector_Studio ships two front ends from one codebase: the browser app and an Electron desktop app. The desktop shell owns the window and native integrations; all reconstruction logic stays in the existing FastAPI backend.
 
 ## Architecture
 
@@ -55,7 +55,7 @@ npm run electron:build        # installer in frontend/release/
 npm run electron:pack         # unpacked directory only
 ```
 
-`package_backend.py` produces `backend/runtime/vector-studio-backend.exe` (or the POSIX equivalent). Electron loads that binary from packaged resources. If it is absent, Electron falls back to a system `python` on PATH with the bundled backend source — usable on developer machines, not a self-contained install.
+`package_backend.py` produces `backend/runtime/ai-vector-studio-backend.exe` (or the POSIX equivalent). Electron loads that binary from packaged resources. If it is absent, Electron falls back to a system `python` on PATH with the bundled backend source — usable on developer machines, not a self-contained install.
 
 Packaged targets: Windows NSIS, macOS DMG, Linux AppImage. Update the `build` block in `frontend/package.json` to change appId, icon or targets.
 
@@ -63,18 +63,18 @@ Packaged targets: Windows NSIS, macOS DMG, Linux AppImage. Update the `build` bl
 
 | Platform | User data |
 |---|---|
-| Windows | `%APPDATA%/Vector Studio` |
-| macOS | `~/Library/Application Support/Vector Studio` |
-| Linux | `~/.config/Vector Studio` |
+| Windows | `%APPDATA%/Ai_Vector_Studio` |
+| macOS | `~/Library/Application Support/Ai_Vector_Studio` |
+| Linux | `~/.config/Ai_Vector_Studio` |
 
 Projects, images and SQLite live under `<user data>/data/`. API keys remain in the backend database and are never exposed to the renderer.
 
 ## Verification performed
 
-- `npm run electron:pack` produced `frontend/release/win-unpacked/Vector Studio.exe` with `resources/app.asar`, `resources/backend` and `resources/frontend-dist`. A repack with the bundled backend used a fresh output directory (`frontend/release-final/win-unpacked`) because the first output's `app.asar` was held by another process in this environment.
+- `npm run electron:pack` produced `frontend/release/win-unpacked/Ai_Vector_Studio.exe` with `resources/app.asar`, `resources/backend` and `resources/frontend-dist`. A repack with the bundled backend used a fresh output directory (`frontend/release-final/win-unpacked`) because the first output's `app.asar` was held by another process in this environment.
 - `package_backend.py` produced `backend/runtime/vector-studio-backend.exe`; launched standalone with `--host/--port`, it answered `/health`, served the packaged SPA at `/` and served `/api/v1/providers`.
 - Renderer typecheck, 10 frontend tests and the Vite production build pass after the Electron integration.
-- **0.2.0 installer (observed 2026-12-03):** `npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis` produced `frontend/release-0.2.0/Vector Studio Setup 0.2.0.exe` (126 MB). The bundled backend was rebuilt first and answered `/health` and `/api/v1/providers` on a smoke-test port. The installer is unsigned (`NotSigned`); no signing certificate is configured.
+- **0.2.0 installer (observed 2026-12-03):** `npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis` produced `frontend/release-0.2.0/Ai_Vector_Studio Setup 0.2.0.exe` (126 MB). The bundled backend was rebuilt first and answered `/health` and `/api/v1/providers` on a smoke-test port. The installer is unsigned (`NotSigned`); no signing certificate is configured.
 
 ## Image input
 

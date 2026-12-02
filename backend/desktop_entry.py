@@ -14,7 +14,7 @@ from app.main import app
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Vector Studio desktop backend")
+    parser = argparse.ArgumentParser(description="Ai_Vector_Studio desktop backend")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     arguments = parser.parse_args()

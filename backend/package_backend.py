@@ -4,7 +4,7 @@ Usage:
     pip install -e ".[desktop]"
     python package_backend.py
 
-The resulting binary is written to backend/runtime/vector-studio-backend[.exe].
+The resulting binary is written to backend/runtime/ai-vector-studio-backend[.exe].
 Electron looks for that path inside its packaged resources.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RUNTIME = ROOT / "runtime"
-NAME = "vector-studio-backend"
+NAME = "ai-vector-studio-backend"
 
 
 def main() -> int:

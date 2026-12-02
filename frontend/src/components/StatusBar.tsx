@@ -53,7 +53,7 @@ export function StatusBar() {
       {item('validation', validation ? (validation.valid ? 'valid' : 'invalid') : 'pending')}
       {item('svg', `${(document.length / 1024).toFixed(1)} KB`)}
       {item('canvas', image ? `${image.width}×${image.height}` : '—')}
-      <span className="ml-auto whitespace-nowrap text-muted">Vector Studio · local-first</span>
+      <span className="ml-auto whitespace-nowrap text-muted">Ai_Vector_Studio · local-first · MIT</span>
     </footer>
   );
 }
