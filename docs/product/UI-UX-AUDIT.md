@@ -346,7 +346,7 @@ Ran the app locally (`uvicorn` on port 8000, Vite on port 5173) and inspected re
 
 Two live-found defects — the 1024px brand wrap and the missing narrow-width Settings entry — were fixed in addition to the original 26 findings. The status bar uses its own horizontal scroll at narrow widths by design; the page itself does not overflow. The re-audit score remains **85/100** with zero open P0 or P1.
 
-**Still `UNVERIFIED` after the live pass:** exact 375px and 320px CSS renders; Chrome's minimum window width and the unavailable browser extension prevented a clean device-toolbar capture in this host, so the smallest clean observation is 500px. Screen-reader output, optical icon centering, measured 60-30-10 distribution, light/dark visual diff, real-provider generation, desktop GUI launch and Docker Compose also remain unverified.
+**Still `UNVERIFIED` after the live pass:** screen-reader output, optical icon centering, measured 60-30-10 distribution, light/dark visual diff, real-provider generation, desktop GUI launch and Docker Compose. Exact 375px and 320px renders were later obtained with a scripted headless browser — see §11.
 
 ## 10. Authorized design-audit fixes (2026-12-02)
 
@@ -360,4 +360,22 @@ All five graphic-design audit findings were implemented and re-rendered:
 | GD-04 Flat empty-state hierarchy | `EmptyState` title moved from `text-lead` (16px) to `text-h3` (20px). | Re-render shows the larger title; regression test asserts the class. |
 | GD-05 Duplicate type aliases | `micro`/`caption` and `body`/`lead` aliases are documented as distinct roles. | `tailwind.config.js` comments; no rendering change. |
 
-**Updated score:** 79/100 → **86/100** (coverage 88%). Open P0: **0**. Open P1 from this audit: **0**. Frontend tests rose from 26 to **29**; lint and production build remained clean. Exact 320/375px, screen-reader, real-provider, GUI and Docker checks remain `UNVERIFIED`.
+**Updated score:** 79/100 → **86/100** (coverage 88%). Open P0: **0**. Open P1 from this audit: **0**. Frontend tests rose from 26 to **29**; lint and production build remained clean. Screen-reader, real-provider, GUI and Docker checks remain `UNVERIFIED`.
+
+## 11. Clean re-capture and exact-viewport verification (2026-12-03)
+
+The first live pass used whole-window captures, so every image carried the Chrome tab strip, address bar, extension row and bookmarks bar, and all of them still showed the pre-rename “Vector Studio” brand. That is unacceptable for a public repository, so every capture was redone.
+
+**Method (observed).** The production bundle is served by the backend itself (`VECTOR_STUDIO_STATIC_DIR=frontend/dist`, `uvicorn` on 8000). Playwright drives the installed Chrome headless at an explicit `viewport` with `deviceScaleFactor: 2` and `colorScheme: dark`, then screenshots the page only. The page is captured with a real generation in it: the script loads Sample 1, runs Vectorize against the mock provider, waits for “Vector reconstruction complete”, dismisses the toast stack and captures. No browser chrome can appear because no browser window is captured.
+
+| Viewport | Observed |
+|---|---|
+| 1440×900 | Populated workspace, code view and settings dialog captured cleanly; `workspace.png`, `code.png`, `settings.png`. |
+| 768×1024 | Sidebar remains visible (breakpoint is `md`), artwork renders, no clipping; `responsive.png`. |
+| 375×812 | `innerWidth=375`, `documentElement.scrollWidth=375`, `body.scrollWidth=375` → no page-level overflow; `375.png`. |
+| 320×800 | `innerWidth=320`, `documentElement.scrollWidth=320`, `body.scrollWidth=320` → no page-level overflow; `320.png`. |
+| 1536/1280/1024/500 | Re-captured at exact CSS widths, replacing the whole-window originals; `1536.png`, `1280.png`, `1024.png`, `1024-fixed.png`, `768.png`, `500-fixed.png`. |
+
+**New defect found and fixed (observed → derived).** At every width the five-segment Mode control was a `grid-cols-5` row inside a 240px sidebar, so each cell was ~44px while “Illustration” needs ~63px at the `micro` tier. The labels ran together as “PrecisionIllustrationPhoto” — visible in the first clean 1440px capture. The group now wraps to `grid-cols-3` with `truncate` and a `title` fallback, and a regression test asserts the column count, the truncation class and the tooltip. Frontend tests: 29 → **30**.
+
+**Derived status:** the 320/375 `UNVERIFIED` item from §9 and §10 is now closed with measured evidence. Screen-reader output, light/dark visual diff, 60-30-10 distribution, real-provider generation, desktop GUI launch and Docker Compose remain unverified.

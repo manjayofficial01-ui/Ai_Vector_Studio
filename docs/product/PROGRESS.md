@@ -148,3 +148,15 @@ Hand over the local installer and, when a clean Windows environment is available
 
 ## Exact next step (current)
 Commit the rebrand, push `main` to `https://github.com/manjayofficial01-ui/Ai_Vector_Studio.git`, set the repository description and homepage, confirm GitHub detects the MIT license, and attach the installer to a release.
+
+## Clean screenshots and exact-viewport verification (2026-12-03, current session)
+
+- **Problem (observed):** every image in `docs/product/live-test/` was a whole-window capture, so each one carried the Chrome tab strip, address bar, extension row and bookmarks bar — and all of them still showed the pre-rename "Vector Studio" brand. Unsuitable for the public README.
+- **Method:** served the production bundle from the backend (`VECTOR_STUDIO_STATIC_DIR=frontend/dist`, uvicorn on 8000) and drove headless Chrome through Playwright with an explicit viewport, `deviceScaleFactor: 2` and dark colour scheme, screenshotting the page only. Each frame contains a real mock generation: Sample 1 → Vectorize → wait for "Vector reconstruction complete" → dismiss toasts → capture.
+- **New defect found and fixed:** the generation Mode control was `grid-cols-5` in a 240px sidebar (~44px per cell) while "Illustration" needs ~63px, so labels collided as "PrecisionIllustrationPhoto" at every width, including the hero. Now `grid-cols-3` with `truncate` + `title`; regression test added in `designAudit.test.tsx` (29 → **30** tests).
+- **Evidence:** 15 clean captures — `workspace`, `code`, `settings`, `responsive`, plus exact-width `1536`, `1280`, `1024`, `1024-fixed`, `768`, `500-fixed` and the audit set `1280-*-after-audit`. The earlier filenames were overwritten in place so existing doc references still resolve.
+- **Measured:** at 375×812 and 320×800 `innerWidth == documentElement.scrollWidth == body.scrollWidth`, so no page-level horizontal overflow. This closes the 320/375 `UNVERIFIED` item carried since the first live pass.
+- **Still unverified:** screen-reader output, light/dark visual diff, 60-30-10 distribution, real-provider generation, desktop GUI launch and Docker Compose.
+
+## Exact next step (current)
+Commit and push the clean captures, then confirm the README renders them on GitHub.

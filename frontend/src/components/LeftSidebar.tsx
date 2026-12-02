@@ -153,11 +153,12 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
       <Panel title="Generation">
         <div className="space-y-3">
           <Field label="Mode">
-            <div className="grid grid-cols-5 gap-1 rounded-sm border border-control bg-canvas p-1">
+            <div className="grid grid-cols-3 gap-1 rounded-sm border border-control bg-canvas p-1">
               {MODES.map((mode) => (
                 <button
                   key={mode.value}
                   type="button"
+                  title={mode.label}
                   onClick={() => {
                     updateSettings({ mode: mode.value });
                     if (mode.value !== 'custom') {
@@ -165,7 +166,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                       updateSettings({ temperature: preset });
                     }
                   }}
-                  className={`h-8 rounded-micro text-micro transition-colors ${
+                  className={`h-8 truncate rounded-micro px-1 text-micro transition-colors ${
                     settings.mode === mode.value ? 'bg-accent text-accent-ink font-bold' : 'text-muted hover:text-ink'
                   }`}
                 >

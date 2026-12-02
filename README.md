@@ -6,17 +6,17 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 ![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-![Ai_Vector_Studio workspace](docs/product/live-test/1280-css-after-audit.png)
+![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
 
 ## Screenshots
 
 | Workspace | Settings |
 |---|---|
-| ![Workspace](docs/product/live-test/1280-css-after-audit.png) | ![Settings](docs/product/live-test/1280-settings-after-audit.png) |
+| ![Workspace](docs/product/live-test/workspace.png) | ![Settings](docs/product/live-test/settings.png) |
 
 | Code view | Responsive shell |
 |---|---|
-| ![Code view](docs/product/live-test/1280-code-after-audit.png) | ![Responsive](docs/product/live-test/768.png) |
+| ![Code view](docs/product/live-test/code.png) | ![Responsive](docs/product/live-test/responsive.png) |
 
 ## Features
 

@@ -1,5 +1,22 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-03 — clean screenshots and generation-mode label fix
+
+**Fixed**
+
+- The five-segment generation Mode control was a `grid-cols-5` row inside a 240px sidebar, so each cell was ~44px while “Illustration” needs ~63px at the `micro` tier. The labels collided as “PrecisionIllustrationPhoto” at every width. The group now wraps to `grid-cols-3`, each button truncates and exposes a `title`, and `designAudit.test.tsx` asserts the column count, the truncation class and the tooltip. Frontend tests 29 → 30.
+
+**Changed**
+
+- Every screenshot in `docs/product/live-test/` was re-captured from a scripted headless Chrome at an explicit viewport instead of a whole desktop window. The images no longer contain the Chrome tab strip, address bar, extension row or bookmarks bar, and no longer show the pre-rename brand.
+- Captures are now made against the production bundle served by the backend, with a real mock generation in the frame: Sample 1 loaded, Vectorize run, completion awaited and the toast stack dismissed before the shutter.
+- README uses the new `workspace.png`, `settings.png`, `code.png` and `responsive.png`; the earlier audit filenames were overwritten in place so existing evidence references still resolve.
+
+**Verified**
+
+- Exact viewport widths now measured: 1440×900, 768×1024, 375×812 and 320×800. At 375 and 320 `innerWidth`, `documentElement.scrollWidth` and `body.scrollWidth` all match, so there is no page-level horizontal overflow. This closes the 320/375 `UNVERIFIED` item.
+- Frontend 30 tests passing, typecheck clean, production build successful.
+
 ## 2026-12-03 — rebrand to Ai_Vector_Studio, MIT license, public release
 
 **Added**
