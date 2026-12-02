@@ -26,6 +26,7 @@ import {
 } from '../store/editor';
 import type { ArtifactCertificate, LayerNode } from '../types';
 import { api } from '../api/client';
+import { COLOR } from '../styles/colorTokens';
 
 function LayerRow({ node, depth }: { node: LayerNode; depth: number }) {
   const { selectedLayerId, selectLayer, applyEdit } = useStudio();
@@ -37,8 +38,8 @@ function LayerRow({ node, depth }: { node: LayerNode; depth: number }) {
   return (
     <div>
       <div
-        className={`group flex h-7 items-center gap-1 pr-1 text-dense ${selected ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-surface'}`}
-        style={{ paddingLeft: `${8 + depth * 14}px` }}
+        className={`group flex h-8 items-center gap-1 pr-1 text-dense ${selected ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-surface'}`}
+        style={{ paddingLeft: `${8 + depth * 16}px` }}
       >
         <button
           type="button"
@@ -46,7 +47,7 @@ function LayerRow({ node, depth }: { node: LayerNode; depth: number }) {
           onClick={() => setExpanded((value) => !value)}
           className={`flex h-5 w-5 items-center justify-center ${hasChildren ? '' : 'invisible'}`}
         >
-          {expanded ? <ChevronDown size={12} strokeWidth={1.75} /> : <ChevronRight size={12} strokeWidth={1.75} />}
+          {expanded ? <ChevronDown size={16} strokeWidth={1.75} /> : <ChevronRight size={16} strokeWidth={1.75} />}
         </button>
         <button type="button" onClick={() => selectLayer(node.id)} className="min-w-0 flex-1 truncate text-left">
           {node.name}
@@ -54,12 +55,12 @@ function LayerRow({ node, depth }: { node: LayerNode; depth: number }) {
         <IconButton
           label={node.visible ? 'Hide layer' : 'Show layer'}
           onClick={() => applyEdit((svg) => setVisibility(svg, node.id, !node.visible))}
-          className="h-6 w-6"
+          className="h-6 w-6 after:-inset-2.5"
         >
-          {node.visible ? <Eye size={13} strokeWidth={1.75} /> : <EyeOff size={13} strokeWidth={1.75} />}
+          {node.visible ? <Eye size={16} strokeWidth={1.75} /> : <EyeOff size={16} strokeWidth={1.75} />}
         </IconButton>
-        <IconButton label={locked ? 'Unlock layer' : 'Lock layer'} onClick={() => setLocked((value) => !value)} className="h-6 w-6" active={locked}>
-          {locked ? <Lock size={12} strokeWidth={1.75} /> : <Unlock size={12} strokeWidth={1.75} />}
+        <IconButton label={locked ? 'Unlock layer' : 'Lock layer'} onClick={() => setLocked((value) => !value)} className="h-6 w-6 after:-inset-2.5" active={locked}>
+          {locked ? <Lock size={16} strokeWidth={1.75} /> : <Unlock size={16} strokeWidth={1.75} />}
         </IconButton>
       </div>
       {expanded && node.children.map((child) => <LayerRow key={child.id} node={child} depth={depth + 1} />)}
@@ -81,7 +82,7 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: '
   return (
     <div className="flex justify-between gap-2">
       <span className="text-muted">{label}</span>
-      <span className={`vs-mono ${colour}`}>{value}</span>
+      <span className={`vs-numeric ${colour}`}>{value}</span>
     </div>
   );
 }
@@ -210,13 +211,13 @@ export function RightSidebar() {
     <aside className="flex h-full w-[300px] shrink-0 flex-col overflow-y-auto border-l border-border bg-panel">
       <Panel title="Layers" action={<span className="text-micro text-muted">{Number(layers?.stats.elements ?? 0)} elements</span>}>
         <div className="relative mb-2">
-          <Search size={13} strokeWidth={1.75} className="absolute left-2 top-2 text-muted" />
+          <Search size={16} strokeWidth={1.75} className="absolute left-2 top-2 text-muted" />
           <input
             aria-label="Search layers"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search layers"
-            className="vs-input pl-7"
+            className="vs-input pl-10"
           />
         </div>
         <div className="-mx-1 max-h-64 overflow-y-auto rounded-sm border border-border bg-canvas py-1">
@@ -244,16 +245,16 @@ export function RightSidebar() {
               <Field label="Fill">
                 <input
                   type="color"
-                  className="h-8 w-full cursor-pointer rounded-sm border border-border bg-canvas"
-                  value={/^#[0-9a-f]{6}$/i.test(selected.attributes.fill ?? '') ? selected.attributes.fill : '#34d6b3'}
+                  className="h-10 w-full cursor-pointer rounded-sm border border-control bg-canvas"
+                  value={/^#[0-9a-f]{6}$/i.test(selected.attributes.fill ?? '') ? selected.attributes.fill : COLOR.primary400}
                   onChange={(event) => update({ fill: event.target.value })}
                 />
               </Field>
               <Field label="Stroke">
                 <input
                   type="color"
-                  className="h-8 w-full cursor-pointer rounded-sm border border-border bg-canvas"
-                  value={/^#[0-9a-f]{6}$/i.test(selected.attributes.stroke ?? '') ? selected.attributes.stroke : '#0b0d10'}
+                  className="h-10 w-full cursor-pointer rounded-sm border border-control bg-canvas"
+                  value={/^#[0-9a-f]{6}$/i.test(selected.attributes.stroke ?? '') ? selected.attributes.stroke : COLOR.neutral950}
                   onChange={(event) => update({ stroke: event.target.value })}
                 />
               </Field>
@@ -299,9 +300,9 @@ export function RightSidebar() {
               />
             </Field>
             <div className="flex gap-1 pt-1">
-              <IconButton label="Move up one sibling" onClick={() => applyEdit((svg) => reorderElement(svg, selected.id, 'up'))}><ArrowUp size={14} strokeWidth={1.75} /></IconButton>
-              <IconButton label="Move down one sibling" onClick={() => applyEdit((svg) => reorderElement(svg, selected.id, 'down'))}><ArrowDown size={14} strokeWidth={1.75} /></IconButton>
-              <IconButton label="Duplicate object" onClick={() => applyEdit((svg) => duplicateElement(svg, selected.id))}><Copy size={14} strokeWidth={1.75} /></IconButton>
+              <IconButton label="Move up one sibling" onClick={() => applyEdit((svg) => reorderElement(svg, selected.id, 'up'))}><ArrowUp size={16} strokeWidth={1.75} /></IconButton>
+              <IconButton label="Move down one sibling" onClick={() => applyEdit((svg) => reorderElement(svg, selected.id, 'down'))}><ArrowDown size={16} strokeWidth={1.75} /></IconButton>
+              <IconButton label="Duplicate object" onClick={() => applyEdit((svg) => duplicateElement(svg, selected.id))}><Copy size={16} strokeWidth={1.75} /></IconButton>
               <IconButton
                 label="Delete object"
                 onClick={() => {
@@ -309,7 +310,7 @@ export function RightSidebar() {
                   selectLayer(null);
                 }}
               >
-                <Trash2 size={14} strokeWidth={1.75} />
+                <Trash2 size={16} strokeWidth={1.75} />
               </IconButton>
             </div>
           </div>
@@ -323,11 +324,11 @@ export function RightSidebar() {
           {Object.entries(layers?.stats ?? {}).map(([key, value]) => (
             <div key={key} className="flex justify-between gap-2">
               <span className="text-muted">{key}</span>
-              <span className="vs-mono text-ink">{typeof value === 'number' ? value : JSON.stringify(value)}</span>
+              <span className="vs-numeric text-ink">{typeof value === 'number' ? value : JSON.stringify(value)}</span>
             </div>
           ))}
-          <div className="flex justify-between"><span className="text-muted">SVG bytes</span><span className="vs-mono text-ink">{document.length}</span></div>
-          {optimizedSvg && <div className="flex justify-between"><span className="text-muted">Optimized bytes</span><span className="vs-mono text-ink">{optimizedSvg.length}</span></div>}
+          <div className="flex justify-between"><span className="text-muted">SVG bytes</span><span className="vs-numeric text-ink">{document.length}</span></div>
+          {optimizedSvg && <div className="flex justify-between"><span className="text-muted">Optimized bytes</span><span className="vs-numeric text-ink">{optimizedSvg.length}</span></div>}
         </div>
         {validation && validation.issues.length > 0 && (
           <div className="mt-3 border-t border-border pt-2">
@@ -357,7 +358,7 @@ export function RightSidebar() {
             <option value="balanced">Balanced</option>
             <option value="minimize">Minimize file size</option>
           </select>
-          <Button icon={<Sparkles size={14} strokeWidth={1.75} />} onClick={() => void runOptimize()} disabled={!document || optimizing}>
+          <Button icon={<Sparkles size={16} strokeWidth={1.75} />} onClick={() => void runOptimize()} disabled={!document || optimizing}>
             {optimizing ? '…' : 'Optimize'}
           </Button>
         </div>

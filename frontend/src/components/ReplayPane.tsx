@@ -41,7 +41,7 @@ export function ReplayPane() {
   if (!frames.length) {
     return (
       <EmptyState
-        icon={<Film size={22} strokeWidth={1.75} />}
+        icon={<Film size={24} strokeWidth={1.75} />}
         title="No recorded generation"
         body="Replay uses the actual streamed deltas from a generation. Run Vectorize to create a record."
       />
@@ -66,24 +66,24 @@ export function ReplayPane() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
         <IconButton
           label={replay.playing ? 'Pause replay' : 'Play replay'}
           onClick={() => setReplay({ playing: !replay.playing, positionMs: replay.positionMs >= duration ? 0 : replay.positionMs })}
         >
-          {replay.playing ? <Pause size={15} strokeWidth={1.75} /> : <Play size={15} strokeWidth={1.75} />}
+          {replay.playing ? <Pause size={16} strokeWidth={1.75} /> : <Play size={16} strokeWidth={1.75} />}
         </IconButton>
         <IconButton label="Restart replay" onClick={() => setReplay({ playing: false, positionMs: 0 })}>
-          <RotateCcw size={15} strokeWidth={1.75} />
+          <RotateCcw size={16} strokeWidth={1.75} />
         </IconButton>
-        <span className="text-caption text-muted vs-mono">{(replay.positionMs / 1000).toFixed(1)}s / {(duration / 1000).toFixed(1)}s</span>
+        <span className="text-caption text-muted vs-numeric">{(replay.positionMs / 1000).toFixed(1)}s / {(duration / 1000).toFixed(1)}s</span>
         <div className="ml-4 flex gap-1">
           {(['drawing', 'code', 'combined'] as Mode[]).map((option) => (
             <button
               key={option}
               type="button"
               onClick={() => setMode(option)}
-              className={`h-7 rounded-sm px-2 text-caption capitalize ${mode === option ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
+              className={`h-8 rounded-sm px-2 text-caption capitalize ${mode === option ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
             >
               {option}
             </button>
@@ -93,12 +93,12 @@ export function ReplayPane() {
           aria-label="Playback speed"
           value={replay.speed}
           onChange={(event) => setReplay({ speed: Number(event.target.value) })}
-          className="ml-auto h-8 rounded-sm border border-border bg-canvas px-2 text-dense"
+          className="ml-auto h-10 rounded-sm border border-control bg-canvas px-2 text-dense"
         >
           {[0.5, 1, 2, 4].map((speed) => <option key={speed} value={speed}>{speed}×</option>)}
         </select>
         <Button
-          icon={<Download size={14} strokeWidth={1.75} />}
+          icon={<Download size={16} strokeWidth={1.75} />}
           onClick={() => void runExport()}
           disabled={exporting || !webmSupported()}
           title={webmSupported() ? 'Export drawing process as WebM' : 'WebM recording is unsupported in this browser'}

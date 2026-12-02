@@ -54,9 +54,9 @@ export function CodePane() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-2">
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">
         <IconButton label="Find and replace" active={showFind} onClick={() => setShowFind((value) => !value)}>
-          <Search size={15} strokeWidth={1.75} />
+          <Search size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton
           label="Format document"
@@ -66,18 +66,18 @@ export function CodePane() {
             notify('success', 'Document formatted');
           }}
         >
-          <WandSparkles size={15} strokeWidth={1.75} />
+          <WandSparkles size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton label="Copy source" onClick={() => void copyText(source)} disabled={!source}>
-          <Copy size={15} strokeWidth={1.75} />
+          <Copy size={16} strokeWidth={1.75} />
         </IconButton>
         <div className="mx-1 h-4 w-px bg-border" />
-        <span className="flex items-center gap-1.5 text-caption text-muted">
-          {valid ? <Check size={13} strokeWidth={1.75} className="text-success" /> : <AlertTriangle size={13} strokeWidth={1.75} className="text-warning" />}
+        <span className="flex items-center gap-2 text-caption text-muted">
+          {valid ? <Check size={16} strokeWidth={1.75} className="text-success" /> : <AlertTriangle size={16} strokeWidth={1.75} className="text-warning" />}
           {valid ? 'well-formed XML' : 'incomplete XML'}
         </span>
         {streaming && <span className="ml-auto text-micro text-warning">read-only while generating</span>}
-        <span className="ml-auto text-micro text-muted vs-mono">{source.length.toLocaleString()} chars</span>
+        <span className="ml-auto text-micro text-muted vs-numeric">{source.length.toLocaleString()} chars</span>
       </div>
 
       {showFind && (
@@ -85,7 +85,7 @@ export function CodePane() {
           <input className="vs-input max-w-[200px]" placeholder="Find" value={find} onChange={(event) => setFind(event.target.value)} />
           <input className="vs-input max-w-[200px]" placeholder="Replace" value={replace} onChange={(event) => setReplace(event.target.value)} />
           <Button size="sm" onClick={doReplaceAll} disabled={streaming || !find}>Replace all</Button>
-          <IconButton label="Close find" onClick={() => setShowFind(false)}><Braces size={15} strokeWidth={1.75} /></IconButton>
+          <IconButton label="Close find" onClick={() => setShowFind(false)}><Braces size={16} strokeWidth={1.75} /></IconButton>
         </div>
       )}
 

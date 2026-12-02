@@ -83,13 +83,13 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
               if (file) onFile(file);
             }}
             className={`flex h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center transition-colors duration-fast ${
-              dragging ? 'border-accent bg-surface' : 'border-border bg-canvas'
+              dragging ? 'border-accent bg-surface' : 'border-control bg-canvas'
             }`}
           >
             <Upload size={20} strokeWidth={1.75} className="text-muted" />
             <p className="text-dense text-ink">Drop an image here</p>
             <p className="text-caption text-muted">PNG, JPG, WebP · max 32 MB</p>
-            <Button size="sm" icon={<ImagePlus size={14} strokeWidth={1.75} />} onClick={chooseFile}>
+            <Button size="sm" icon={<ImagePlus size={16} strokeWidth={1.75} />} onClick={chooseFile}>
               {isDesktop() ? 'Choose image…' : 'Browse files'}
             </Button>
           </div>
@@ -99,20 +99,20 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
               {imagePreviewUrl && (
                 <img src={imagePreviewUrl} alt="Uploaded source" className="mx-auto max-h-44 w-full object-contain" />
               )}
-              <div className="absolute right-1.5 top-1.5 flex gap-1">
+              <div className="absolute right-2 top-2 flex gap-1">
                 <IconButton label="Replace image" onClick={chooseFile}>
-                  <ImagePlus size={15} strokeWidth={1.75} />
+                  <ImagePlus size={16} strokeWidth={1.75} />
                 </IconButton>
               </div>
             </div>
             <div className="mt-3 space-y-1 text-caption">
               <div className="flex justify-between gap-2"><span className="text-muted">File</span><span className="max-w-[170px] truncate text-ink">{image.filename}</span></div>
-              <div className="flex justify-between"><span className="text-muted">Dimensions</span><span className="vs-mono text-ink">{image.width} × {image.height}</span></div>
-              <div className="flex justify-between"><span className="text-muted">Size</span><span className="vs-mono text-ink">{formatBytes(image.size)}</span></div>
+              <div className="flex justify-between"><span className="text-muted">Dimensions</span><span className="vs-numeric text-ink">{image.width} × {image.height}</span></div>
+              <div className="flex justify-between"><span className="text-muted">Size</span><span className="vs-numeric text-ink">{formatBytes(image.size)}</span></div>
               {metadata && (
                 <>
-                  <div className="flex justify-between"><span className="text-muted">Processed</span><span className="vs-mono text-ink">{metadata.processed_width}²</span></div>
-                  <div className="flex justify-between"><span className="text-muted">Scale</span><span className="vs-mono text-ink">{metadata.scale.toFixed(3)}×</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Processed</span><span className="vs-numeric text-ink">{metadata.processed_width}²</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Scale</span><span className="vs-numeric text-ink">{metadata.scale.toFixed(3)}×</span></div>
                   <div className="flex justify-between"><span className="text-muted">Alpha</span><span className="text-ink">{metadata.alpha_handling}</span></div>
                 </>
               )}
@@ -141,7 +141,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                 key={index}
                 type="button"
                 onClick={() => void makeSampleFile(index).then(onFile)}
-                className="flex h-16 items-center justify-center rounded-sm border border-border bg-canvas text-caption text-muted transition-colors hover:border-accent hover:text-ink"
+                className="flex h-16 items-center justify-center rounded-sm border border-control bg-canvas text-caption text-muted transition-colors hover:border-accent hover:text-ink"
               >
                 Sample {index + 1}
               </button>
@@ -153,7 +153,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
       <Panel title="Generation">
         <div className="space-y-3">
           <Field label="Mode">
-            <div className="grid grid-cols-5 gap-1 rounded-sm border border-border bg-canvas p-1">
+            <div className="grid grid-cols-5 gap-1 rounded-sm border border-control bg-canvas p-1">
               {MODES.map((mode) => (
                 <button
                   key={mode.value}
@@ -165,8 +165,8 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                       updateSettings({ temperature: preset });
                     }
                   }}
-                  className={`h-7 rounded-micro text-micro transition-colors ${
-                    settings.mode === mode.value ? 'bg-accent text-accent-ink font-semibold' : 'text-muted hover:text-ink'
+                  className={`h-8 rounded-micro text-micro transition-colors ${
+                    settings.mode === mode.value ? 'bg-accent text-accent-ink font-bold' : 'text-muted hover:text-ink'
                   }`}
                 >
                   {mode.label}
@@ -183,10 +183,10 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                   type="button"
                   disabled={active?.capabilities.temperature === false}
                   onClick={() => updateSettings({ temperature: temp, mode: 'custom' })}
-                  className={`h-8 rounded-sm border text-dense vs-mono transition-colors disabled:opacity-40 ${
+                  className={`h-8 rounded-sm border text-dense vs-numeric transition-colors disabled:opacity-40 ${
                     settings.temperature === temp
                       ? 'border-accent bg-accent text-accent-ink'
-                      : 'border-border bg-canvas text-muted hover:text-ink'
+                      : 'border-control bg-canvas text-muted hover:text-ink'
                   }`}
                 >
                   {temp}
@@ -198,9 +198,9 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
           <button
             type="button"
             onClick={() => setAdvanced((open) => !open)}
-            className="flex h-8 w-full items-center gap-1.5 text-dense text-muted hover:text-ink"
+            className="flex h-8 w-full items-center gap-2 text-dense text-muted hover:text-ink"
           >
-            <ChevronDown size={14} strokeWidth={1.75} className={`transition-transform duration-fast ${advanced ? 'rotate-180' : ''}`} />
+            <ChevronDown size={16} strokeWidth={1.75} className={`transition-transform duration-fast ${advanced ? 'rotate-180' : ''}`} />
             Advanced settings
           </button>
 
@@ -226,7 +226,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
               <Toggle label="Automatic repair" checked={settings.auto_repair} onChange={(value) => updateSettings({ auto_repair: value })} />
 
               <div className="border-t border-border pt-2">
-                <p className="vs-label mb-1.5">Artifact contract</p>
+                <p className="vs-label mb-2">Artifact contract</p>
                 <Field label="Colour count" hint="enforced on the server">
                   <select
                     aria-label="Colour count mode"
@@ -256,10 +256,10 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                             aria-label={`${count} colours`}
                             aria-pressed={settings.color_count === count}
                             onClick={() => updateSettings({ color_count: count })}
-                            className={`h-7 rounded-sm border text-micro vs-mono transition-colors ${
+                            className={`h-8 rounded-sm border text-micro vs-numeric transition-colors ${
                               settings.color_count === count
                                 ? 'border-accent bg-accent text-accent-ink'
-                                : 'border-border bg-canvas text-muted hover:text-ink'
+                                : 'border-control bg-canvas text-muted hover:text-ink'
                             }`}
                           >
                             {count}
@@ -334,8 +334,8 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
           )}
 
           {active?.capabilities.mock && (
-            <p className="flex items-center gap-1.5 text-micro text-warning">
-              <Sparkles size={12} strokeWidth={1.75} /> Mock provider — deterministic, not AI
+            <p className="flex items-center gap-2 text-micro text-warning">
+              <Sparkles size={16} strokeWidth={1.75} /> Mock provider — deterministic, not AI
             </p>
           )}
 
@@ -346,11 +346,11 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
 
           <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
             {busy ? (
-              <Button variant="danger" icon={<CircleStop size={15} strokeWidth={1.75} />} onClick={onStop}>
+              <Button variant="danger" icon={<CircleStop size={16} strokeWidth={1.75} />} onClick={onStop}>
                 Stop
               </Button>
             ) : (
-              <Button variant="primary" icon={<Play size={15} strokeWidth={1.75} />} onClick={onVectorize} disabled={!image || !providerId}>
+              <Button variant="primary" icon={<Play size={16} strokeWidth={1.75} />} onClick={onVectorize} disabled={!image || !providerId}>
                 Vectorize
               </Button>
             )}
@@ -361,8 +361,8 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
           {!providerId && <p className="text-micro text-warning">Configure a model in Settings to vectorize.</p>}
           {busy && (
             <div className="flex items-center justify-between text-micro text-muted">
-              <span className="flex items-center gap-1"><Layers3 size={12} strokeWidth={1.75} /> take {stats.take}</span>
-              <span className="vs-mono">{stats.chars.toLocaleString()} chars</span>
+              <span className="flex items-center gap-1"><Layers3 size={16} strokeWidth={1.75} /> take {stats.take}</span>
+              <span className="vs-numeric">{stats.chars.toLocaleString()} chars</span>
             </div>
           )}
         </div>

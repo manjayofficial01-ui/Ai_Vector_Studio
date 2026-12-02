@@ -53,7 +53,7 @@ export function PreviewPane() {
   if (!source && !imagePreviewUrl) {
     return (
       <EmptyState
-        icon={<ImageIcon size={22} strokeWidth={1.75} />}
+        icon={<ImageIcon size={24} strokeWidth={1.75} />}
         title="Nothing to preview yet"
         body="Upload an image and run Vectorize. The artwork appears here progressively as the model generates SVG."
       />
@@ -80,21 +80,21 @@ export function PreviewPane() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border px-2">
-        <IconButton label="Zoom out" onClick={() => setZoom(zoom / 1.25)}><Minus size={15} strokeWidth={1.75} /></IconButton>
-        <span className="w-12 text-center text-caption text-muted vs-mono">{Math.round(zoom * 100)}%</span>
-        <IconButton label="Zoom in" onClick={() => setZoom(zoom * 1.25)}><Plus size={15} strokeWidth={1.75} /></IconButton>
-        <IconButton label="Fit to canvas" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}><Scan size={15} strokeWidth={1.75} /></IconButton>
-        <IconButton label="Actual size" onClick={() => setZoom(1)}><SquareDashed size={15} strokeWidth={1.75} /></IconButton>
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">
+        <IconButton label="Zoom out" onClick={() => setZoom(zoom / 1.25)}><Minus size={16} strokeWidth={1.75} /></IconButton>
+        <span className="w-12 text-center text-caption text-muted vs-numeric">{Math.round(zoom * 100)}%</span>
+        <IconButton label="Zoom in" onClick={() => setZoom(zoom * 1.25)}><Plus size={16} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Fit to canvas" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}><Scan size={16} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Actual size" onClick={() => setZoom(1)}><SquareDashed size={16} strokeWidth={1.75} /></IconButton>
         <div className="mx-1 h-4 w-px bg-border" />
-        <IconButton label="Pan" active={panMode} onClick={() => setPanMode((value) => !value)}><Hand size={15} strokeWidth={1.75} /></IconButton>
-        <IconButton label="Transparency checkerboard" active={showCheckerboard} onClick={toggleCheckerboard}><Grid2X2 size={15} strokeWidth={1.75} /></IconButton>
-        <IconButton label="Reset viewport" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}><RotateCcw size={15} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Pan" active={panMode} onClick={() => setPanMode((value) => !value)}><Hand size={16} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Transparency checkerboard" active={showCheckerboard} onClick={toggleCheckerboard}><Grid2X2 size={16} strokeWidth={1.75} /></IconButton>
+        <IconButton label="Reset viewport" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}><RotateCcw size={16} strokeWidth={1.75} /></IconButton>
         <IconButton
           label="Fullscreen"
           onClick={() => void canvasRef.current?.requestFullscreen?.()}
         >
-          <Maximize2 size={15} strokeWidth={1.75} />
+          <Maximize2 size={16} strokeWidth={1.75} />
         </IconButton>
         <span className="ml-auto text-micro text-muted">
           {status === 'generating' ? 'live preview · sanitized' : source ? 'final document' : ''}

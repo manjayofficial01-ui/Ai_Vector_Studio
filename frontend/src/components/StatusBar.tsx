@@ -31,15 +31,15 @@ export function StatusBar() {
   const seconds = stats.elapsedMs / 1000;
 
   const item = (label: string, value: string) => (
-    <span className="flex items-center gap-1.5 whitespace-nowrap">
+    <span className="flex items-center gap-2 whitespace-nowrap">
       <span className="text-muted">{label}</span>
-      <span className="vs-mono text-ink">{value}</span>
+      <span className="vs-numeric text-ink">{value}</span>
     </span>
   );
 
   return (
     <footer className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto border-t border-border bg-panel px-3 text-micro">
-      <span className="flex items-center gap-1.5 whitespace-nowrap text-ink">
+      <span className="flex items-center gap-2 whitespace-nowrap text-ink">
         <StatusDot tone={tone(status)} />
         {LABELS[status] ?? status}
       </span>

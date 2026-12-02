@@ -58,7 +58,7 @@ export function ComparePane() {
   if (!image || !source) {
     return (
       <EmptyState
-        icon={<GitCompareArrows size={22} strokeWidth={1.75} />}
+        icon={<GitCompareArrows size={24} strokeWidth={1.75} />}
         title="Nothing to compare"
         body="Comparison becomes available after a vector document exists. Upload an image and generate a result."
       />
@@ -66,15 +66,15 @@ export function ComparePane() {
   }
 
   const modes: Array<[Mode, React.ReactNode, string]> = [
-    ['side', <Columns2 size={15} strokeWidth={1.75} />, 'Side by side'],
-    ['slider', <ScanLine size={15} strokeWidth={1.75} />, 'Before / after slider'],
-    ['overlay', <Layers2 size={15} strokeWidth={1.75} />, 'Opacity overlay'],
-    ['difference', <Sparkles size={15} strokeWidth={1.75} />, 'Difference view'],
+    ['side', <Columns2 size={16} strokeWidth={1.75} />, 'Side by side'],
+    ['slider', <ScanLine size={16} strokeWidth={1.75} />, 'Before / after slider'],
+    ['overlay', <Layers2 size={16} strokeWidth={1.75} />, 'Opacity overlay'],
+    ['difference', <Sparkles size={16} strokeWidth={1.75} />, 'Difference view'],
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
         {modes.map(([value, icon, label]) => (
           <IconButton key={value} label={label} active={mode === value} onClick={() => setMode(value)}>
             {icon}
@@ -136,7 +136,7 @@ export function ComparePane() {
             {Object.entries(compareMetrics).map(([key, value]) => (
               <div key={key} className="text-caption">
                 <span className="text-muted">{key}: </span>
-                <span className="vs-mono text-ink">{value.toFixed(4)}</span>
+                <span className="vs-numeric text-ink">{value.toFixed(4)}</span>
               </div>
             ))}
             <p className="w-full text-micro text-muted">
