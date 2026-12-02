@@ -13,6 +13,7 @@ const ComparePane = lazy(() => import('./components/ComparePane').then((module) 
 import { SettingsDialog } from './components/SettingsDialog';
 import { IconButton } from './components/ui';
 import { api } from './api/client';
+import { useDialogFocus } from './hooks/useDialogFocus';
 import { subscribeEvents } from './api/stream';
 import { fileFromDesktopImage, isDesktop } from './engines/desktop';
 import {
@@ -37,18 +38,19 @@ function maxUploadBytes(): Promise<number> {
 }
 
 const TABS: Array<[WorkspaceTab, string, ReactNode]> = [
-  ['preview', 'Preview', <PlayCircle size={14} strokeWidth={1.75} />],
-  ['code', 'Code', <Code2 size={14} strokeWidth={1.75} />],
-  ['replay', 'Replay', <Columns2 size={14} strokeWidth={1.75} />],
-  ['compare', 'Compare', <GitCompareArrows size={14} strokeWidth={1.75} />],
+  ['preview', 'Preview', <PlayCircle size={16} strokeWidth={1.75} />],
+  ['code', 'Code', <Code2 size={16} strokeWidth={1.75} />],
+  ['replay', 'Replay', <Columns2 size={16} strokeWidth={1.75} />],
+  ['compare', 'Compare', <GitCompareArrows size={16} strokeWidth={1.75} />],
 ];
 
 function HelpDialog({ onClose }: { onClose: () => void }) {
+  useDialogFocus(true);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Help and about">
+    <div className="vs-scrim fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Help and about">
       <div className="w-full max-w-lg rounded-lg border border-border bg-panel p-5 shadow-e3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lead font-semibold">About Vector Studio</h2>
+          <h2 className="text-h3 font-bold">About Vector Studio</h2>
           <IconButton label="Close" onClick={onClose}><X size={16} strokeWidth={1.75} /></IconButton>
         </div>
         <p className="mt-3 text-dense leading-relaxed text-muted">
@@ -309,25 +311,32 @@ export default function App() {
           <LeftSidebar onFile={(file) => void handleFile(file)} onVectorize={() => void startGeneration()} onStop={stopGeneration} onResume={resumeGeneration} />
         </div>
         {leftOpen && (
-          <div className="fixed inset-y-12 left-0 z-40 flex lg:hidden">
+          <>
+            <button type="button" aria-label="Close input panel" className="vs-scrim fixed inset-0 z-30 lg:hidden" onClick={() => setLeftOpen(false)} />
+            <div className="fixed inset-y-12 left-0 z-40 flex lg:hidden">
             <LeftSidebar onFile={(file) => { void handleFile(file); setLeftOpen(false); }} onVectorize={() => { void startGeneration(); setLeftOpen(false); }} onStop={stopGeneration} onResume={resumeGeneration} />
-          </div>
+            </div>
+          </>
         )}
 
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-panel px-2">
-            <IconButton label="Input panel" className="lg:hidden" onClick={() => setLeftOpen((value) => !value)}><Menu size={15} strokeWidth={1.75} /></IconButton>
+          <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-panel px-2" role="tablist" aria-label="Workspace view">
+            <IconButton label="Input panel" className="lg:hidden" onClick={() => setLeftOpen((value) => !value)}><Menu size={16} strokeWidth={1.75} /></IconButton>
             {TABS.map(([value, label, icon]) => (
               <button
                 key={value}
+                id={`tab-${value}`}
                 type="button"
                 onClick={() => setTab(value)}
-                className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-dense transition-colors ${
+                role="tab"
+                aria-selected={tab === value}
+                aria-label={label}
+                className={`flex h-8 items-center gap-2 rounded-sm px-2 text-dense transition-colors sm:px-3 ${
                   tab === value ? 'bg-surface text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
                 {icon}
-                {label}
+                <span className="max-sm:hidden">{label}</span>
               </button>
             ))}
             <div className="ml-auto flex items-center gap-1">
@@ -335,15 +344,16 @@ export default function App() {
                 type="button"
                 onClick={() => setSplitView(splitView === 'source-result' ? 'single' : 'source-result')}
                 title="Toggle source and result split"
-                className={`flex h-8 items-center gap-1.5 rounded-sm px-2 text-caption ${splitView === 'source-result' ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
+                aria-label="Toggle source and result split"
+                className={`flex h-8 items-center gap-2 rounded-sm px-2 text-caption ${splitView === 'source-result' ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
               >
-                <Columns2 size={14} strokeWidth={1.75} /> Split
+                <Columns2 size={16} strokeWidth={1.75} /> <span className="max-sm:hidden">Split</span>
               </button>
-              <IconButton label="Layers panel" className="xl:hidden" onClick={() => setRightOpen((value) => !value)}><PanelRight size={15} strokeWidth={1.75} /></IconButton>
+              <IconButton label="Layers panel" className="xl:hidden" onClick={() => setRightOpen((value) => !value)}><PanelRight size={16} strokeWidth={1.75} /></IconButton>
             </div>
           </div>
 
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 flex-1" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-dense text-muted">Loading workspace…</div>}>
               {tab === 'preview' && <PreviewPane />}
               {tab === 'code' && <CodePane />}
@@ -357,9 +367,12 @@ export default function App() {
           <RightSidebar />
         </div>
         {rightOpen && (
-          <div className="fixed inset-y-12 right-0 z-40 flex xl:hidden">
-            <RightSidebar />
-          </div>
+          <>
+            <button type="button" aria-label="Close layers panel" className="vs-scrim fixed inset-0 z-30 xl:hidden" onClick={() => setRightOpen(false)} />
+            <div className="fixed inset-y-12 right-0 z-40 flex xl:hidden">
+              <RightSidebar />
+            </div>
+          </>
         )}
       </div>
 
@@ -379,7 +392,7 @@ export default function App() {
             }`}
           >
             <span className="flex-1">{notification.message}</span>
-            <button type="button" aria-label="Dismiss" onClick={() => dismissNotification(notification.id)}><X size={13} strokeWidth={1.75} /></button>
+            <IconButton label="Dismiss" onClick={() => dismissNotification(notification.id)}><X size={16} strokeWidth={1.75} /></IconButton>
           </div>
         ))}
       </div>

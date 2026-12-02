@@ -3,6 +3,7 @@ import { Check, PlugZap, Plus, Trash2, X } from 'lucide-react';
 import { Button, Field, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
 import { api } from '../api/client';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { Capabilities, Provider } from '../types';
 
 interface Props {
@@ -38,6 +39,14 @@ export function SettingsDialog({ open, onClose }: Props) {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string; capabilities?: Capabilities } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useDialogFocus(open);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = window.setTimeout(() => setConfirmDelete(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
 
   useEffect(() => {
     if (open) {
@@ -49,6 +58,7 @@ export function SettingsDialog({ open, onClose }: Props) {
 
   const choose = (provider: Provider) => {
     setEditing(provider.id);
+    setConfirmDelete(false);
     setForm({
       name: provider.name,
       type: provider.type as Provider['type'],
@@ -69,6 +79,7 @@ export function SettingsDialog({ open, onClose }: Props) {
 
   const reset = () => {
     setEditing(null);
+    setConfirmDelete(false);
     setForm(EMPTY_FORM);
     setTestResult(null);
   };
@@ -127,34 +138,34 @@ export function SettingsDialog({ open, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Settings">
+    <div className="vs-scrim fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Settings">
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-e3">
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-          <h2 className="text-dense font-semibold">Model & provider settings</h2>
+          <h2 className="text-h3 font-bold">Model & provider settings</h2>
           <IconButton label="Close settings" onClick={onClose}><X size={16} strokeWidth={1.75} /></IconButton>
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[240px_1fr] overflow-hidden">
-          <div className="flex flex-col border-r border-border">
-            <div className="flex-1 overflow-y-auto p-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[240px_1fr] md:overflow-hidden">
+          <div className="flex flex-col border-b border-border md:border-b-0 md:border-r">
+            <div className="flex flex-row gap-1 overflow-x-auto p-2 md:flex-col md:overflow-y-auto">
               {providers.map((provider) => (
                 <button
                   key={provider.id}
                   type="button"
                   onClick={() => choose(provider)}
-                  className={`mb-1 flex h-10 w-full items-center gap-2 rounded-sm px-2 text-left text-dense ${
+                  className={`mb-1 flex h-10 min-w-[160px] shrink-0 items-center gap-2 rounded-sm px-2 text-left text-dense md:w-full md:min-w-0 ${
                     editing === provider.id ? 'bg-surface text-ink' : 'text-muted hover:text-ink'
                   }`}
                 >
                   <StatusDot tone={provider.capabilities.mock ? 'warning' : 'success'} />
                   <span className="min-w-0 flex-1 truncate">{provider.name}</span>
-                  {provider.id === providerId && <Check size={13} strokeWidth={1.75} className="text-accent" />}
+                  {provider.id === providerId && <Check size={16} strokeWidth={1.75} className="text-accent" />}
                 </button>
               ))}
               {!providers.length && <p className="px-2 py-4 text-caption text-muted">No providers configured.</p>}
             </div>
             <div className="border-t border-border p-2">
-              <Button className="w-full" icon={<Plus size={14} strokeWidth={1.75} />} onClick={reset}>New provider</Button>
+              <Button className="w-full" icon={<Plus size={16} strokeWidth={1.75} />} onClick={reset}>New provider</Button>
             </div>
           </div>
 
@@ -220,16 +231,21 @@ export function SettingsDialog({ open, onClose }: Props) {
                 </select>
               </Field>
               <div className="flex items-end gap-2">
-                <Button icon={<PlugZap size={14} strokeWidth={1.75} />} onClick={() => void test()} disabled={testing}>
+                <Button icon={<PlugZap size={16} strokeWidth={1.75} />} onClick={() => void test()} disabled={testing}>
                   {testing ? 'Testing…' : 'Test connection'}
                 </Button>
                 <Button variant="primary" onClick={() => void save()} disabled={saving}>
                   {saving ? 'Saving…' : editing ? 'Save changes' : 'Add provider'}
                 </Button>
                 {editing && (
+                  <>
                   <IconButton
-                    label="Delete provider"
+                    label={confirmDelete ? 'Confirm delete' : 'Delete provider'}
                     onClick={() => {
+                      if (!confirmDelete) {
+                        setConfirmDelete(true);
+                        return;
+                      }
                       void api.deleteProvider(editing).then(async () => {
                         setProviders(await api.listProviders());
                         reset();
@@ -237,8 +253,10 @@ export function SettingsDialog({ open, onClose }: Props) {
                       });
                     }}
                   >
-                    <Trash2 size={15} strokeWidth={1.75} />
+                    <Trash2 size={16} strokeWidth={1.75} />
                   </IconButton>
+                  {confirmDelete && <span className="self-center text-caption text-danger">Click again to delete</span>}
+                  </>
                 )}
               </div>
             </div>
