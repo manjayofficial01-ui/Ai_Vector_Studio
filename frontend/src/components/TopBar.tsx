@@ -116,7 +116,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           <rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="var(--accent)" />
           <path d="M6 16.5 10 8l3.2 5.2L15.5 10l2.8 6.5" fill="none" stroke="var(--accent-ink)" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="text-body font-medium tracking-[-0.02em] max-sm:hidden">Vector Studio</span>
+        <span className="whitespace-nowrap text-body font-medium tracking-[-0.02em] max-sm:hidden">Vector Studio</span>
       </div>
 
       <div className="h-5 w-px bg-border" />
@@ -205,11 +205,12 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         <IconButton label="Download SVG" className="max-md:hidden" onClick={() => void quickDownload()} disabled={!document}>
           <Download size={16} strokeWidth={1.75} />
         </IconButton>
-        <IconButton label="Settings" className="max-md:hidden" onClick={onOpenSettings}>
+        <IconButton label="Settings" onClick={onOpenSettings}>
           <Settings2 size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton
           label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="max-sm:hidden"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         >
           {theme === 'dark' ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
