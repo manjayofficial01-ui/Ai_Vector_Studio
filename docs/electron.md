@@ -1,0 +1,83 @@
+# Electron desktop build
+
+Vector Studio ships two front ends from one codebase: the browser app and an Electron desktop app. The desktop shell owns the window and native integrations; all reconstruction logic stays in the existing FastAPI backend.
+
+## Architecture
+
+```
+Electron main process (frontend/electron/main.cjs)
+├─ spawns backend (uvicorn in dev, bundled binary in production)
+├─ waits for /health on 127.0.0.1
+├─ loads Vite dev server (dev) or backend-served dist (packaged)
+├─ native menu + native file dialogs via preload bridge
+└─ persists window bounds under app.getPath('userData')
+
+Renderer (React)
+└─ window.desktopApi — typed IPC only; no Node APIs, contextIsolation on, sandbox on
+```
+
+Security settings: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, and a CSP that allows only local scripts, styles, images/fonts and localhost dev sockets. Model output is still sanitized by the existing SVG boundary; Electron adds no trust.
+
+## Development
+
+From `frontend/`:
+
+```bash
+npm install
+npm run electron:dev
+```
+
+This starts Vite on 5173 and Electron, which reuses or starts the backend on 8000. Renderer reloads come from Vite; backend code changes still require a backend restart.
+
+If you already run the backend yourself, `npm run electron:start` is enough once Vite is up.
+
+## Native integrations
+
+- **Open image** — File → Open Image… or the left sidebar button uses a native dialog. The file is read in the main process and passed to the renderer as a data URL, then goes through the normal upload API.
+- **Save exports** — all blob/text downloads use a native Save dialog in Electron. Browser downloads remain unchanged.
+- **Menu** — New Project (Ctrl/Cmd+N), Open Image (Ctrl/Cmd+O), Vectorize (Ctrl/Cmd+Enter), Stop (Ctrl/Cmd+.).
+- **Window state** — size, position and maximized state persist in `window-state.json` under the OS user-data directory.
+- **Fonts** — Inter and JetBrains Mono are bundled via `@fontsource`; no network font request is made, so the app works offline.
+
+## Packaging
+
+```bash
+# optional but recommended: build a self-contained backend executable
+cd backend
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[desktop]"     # Windows
+.venv/bin/python -m pip install -e ".[desktop]"         # macOS/Linux
+.venv/Scripts/python package_backend.py
+
+cd ../frontend
+npm run electron:build        # installer in frontend/release/
+npm run electron:pack         # unpacked directory only
+```
+
+`package_backend.py` produces `backend/runtime/vector-studio-backend.exe` (or the POSIX equivalent). Electron loads that binary from packaged resources. If it is absent, Electron falls back to a system `python` on PATH with the bundled backend source — usable on developer machines, not a self-contained install.
+
+Packaged targets: Windows NSIS, macOS DMG, Linux AppImage. Update the `build` block in `frontend/package.json` to change appId, icon or targets.
+
+## Data locations
+
+| Platform | User data |
+|---|---|
+| Windows | `%APPDATA%/Vector Studio` |
+| macOS | `~/Library/Application Support/Vector Studio` |
+| Linux | `~/.config/Vector Studio` |
+
+Projects, images and SQLite live under `<user data>/data/`. API keys remain in the backend database and are never exposed to the renderer.
+
+## Verification performed
+
+- `npm run electron:pack` produced `frontend/release/win-unpacked/Vector Studio.exe` with `resources/app.asar`, `resources/backend` and `resources/frontend-dist`. A repack with the bundled backend used a fresh output directory (`frontend/release-final/win-unpacked`) because the first output's `app.asar` was held by another process in this environment.
+- `package_backend.py` produced `backend/runtime/vector-studio-backend.exe`; launched standalone with `--host/--port`, it answered `/health`, served the packaged SPA at `/` and served `/api/v1/providers`.
+- Renderer typecheck, 10 frontend tests and the Vite production build pass after the Electron integration.
+
+## Known limits
+
+- The Windows unpacked build was verified; NSIS/DMG/AppImage installers and a GUI launch were not executed in the build environment.
+- In packaged mode the backend port is chosen dynamically. A local provider URL such as `http://127.0.0.1:10000/v1` still requires `ALLOW_LOCAL_PROVIDERS=true`.
+- PDF export uses the system print dialog from a child window; output depends on the OS print stack.
+- Auto-updates are not configured.
+- If `package_backend.py` was not run, the packaged app falls back to a system `python` and will show a clear startup error if dependencies are missing.

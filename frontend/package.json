@@ -2,16 +2,78 @@
   "name": "vector-studio-frontend",
   "private": true,
   "version": "0.1.0",
+  "description": "Model-agnostic AI image-to-vector reconstruction studio",
+  "author": "Vector Studio",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "tsc --noEmit -p tsconfig.json"
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "electron:start": "electron .",
+    "electron:dev": "concurrently -k -n web,electron -c cyan,green \"npm run dev\" \"wait-on http://127.0.0.1:5173 && npm run electron:start\"",
+    "electron:build": "npm run build && electron-builder",
+    "electron:pack": "npm run build && electron-builder --dir",
+    "backend:package": "python ../backend/package_backend.py"
+  },
+  "build": {
+    "appId": "com.vectorstudio.desktop",
+    "productName": "Vector Studio",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!**/.venv/**",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!**/data/**",
+          "!**/.pytest_cache/**",
+          "!**/runtime/build/**",
+          "!**/runtime/dist/**",
+          "!**/runtime/*.spec"
+        ]
+      },
+      {
+        "from": "dist",
+        "to": "frontend-dist"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.graphics-design"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Graphics"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
   },
   "dependencies": {
     "@codemirror/lang-xml": "6.1.0",
+    "@fontsource/inter": "5.1.1",
+    "@fontsource/jetbrains-mono": "5.1.1",
     "@uiw/react-codemirror": "4.23.8",
     "lucide-react": "0.468.0",
     "react": "18.3.1",
@@ -24,11 +86,15 @@
     "@types/react-dom": "18.3.5",
     "@vitejs/plugin-react": "4.3.4",
     "autoprefixer": "10.4.20",
+    "concurrently": "9.1.2",
+    "electron": "33.2.0",
+    "electron-builder": "25.1.8",
     "jsdom": "25.0.1",
     "postcss": "8.4.49",
     "tailwindcss": "3.4.17",
     "typescript": "5.7.2",
     "vite": "6.0.5",
+    "wait-on": "8.0.1",
     "vitest": "2.1.8"
   }
 }

@@ -58,6 +58,15 @@ async def public_config() -> dict[str, object]:
     }
 
 
-_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+# The Electron shell passes an absolute path to the packaged frontend assets.
+# Web deployments can omit the variable and use the adjacent frontend/dist.
+import os
+
+_static_override = os.getenv("VECTOR_STUDIO_STATIC_DIR")
+_dist = (
+    Path(_static_override)
+    if _static_override
+    else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+)
 if _dist.is_dir():
     app.mount("/", StaticFiles(directory=str(_dist), html=True), name="spa")

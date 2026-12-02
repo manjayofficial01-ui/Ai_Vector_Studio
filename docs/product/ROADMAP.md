@@ -15,6 +15,10 @@
 | APP-011 | Unit/integration/e2e tests + hardening | Release | P1 | High | L | Medium | done-verified | Suites pass; no open P0 | 24 backend + 10 frontend tests |
 | APP-012 | Independent review + final report | Release | P2 | Medium | S | High | done-verified | Diff reviewed; buckets recorded | independent review + 3 P1 fixes with regression tests |
 
+| APP-013 | Electron shell, backend process manager, native IPC/menu | Desktop | P1 | High | M | High | done-verified | main.cjs + preload.cjs syntax, packaged resources | node --check + electron-builder pack |
+| APP-014 | Desktop-native frontend integration (dialogs, fonts, menu hooks) | Desktop | P1 | High | M | High | done-verified | Native open/save, self-hosted fonts | typecheck + 10 vitest tests |
+| APP-015 | Self-contained backend binary for desktop package | Desktop | P1 | High | M | Medium | done-verified | Bundled exe serves health/SPA/API | standalone launch + curl |
+
 ## Status key
 proposed → in-progress → done-verified / done-unverified / blocked / rejected. Source of truth for this run.
 

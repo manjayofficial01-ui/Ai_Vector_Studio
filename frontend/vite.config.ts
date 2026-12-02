@@ -20,6 +20,9 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // Rebuilds write over the existing output instead of bulk-deleting it.
+    // This also keeps CI sandboxes that guard recursive deletes happy.
+    emptyOutDir: false,
   },
   test: {
     environment: 'jsdom',

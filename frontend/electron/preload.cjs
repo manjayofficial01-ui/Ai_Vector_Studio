@@ -1,0 +1,18 @@
+/* Isolated bridge. No Node APIs are exposed to the renderer. */
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('desktopApi', {
+  info: () => ipcRenderer.invoke('desktop:info'),
+  openImage: () => ipcRenderer.invoke('desktop:openImage'),
+  saveText: (options) => ipcRenderer.invoke('desktop:saveText', options),
+  saveBinary: (options, data) => ipcRenderer.invoke('desktop:saveBinary', options, data),
+  on: (channel, callback) => {
+    if (!['menu:vectorize', 'menu:stop', 'menu:new-project', 'menu:open-image'].includes(channel)) {
+      return () => undefined;
+    }
+    const listener = () => callback();
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+  },
+});

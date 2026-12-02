@@ -14,6 +14,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { IconButton } from './components/ui';
 import { api } from './api/client';
 import { subscribeEvents } from './api/stream';
+import { fileFromDesktopImage, isDesktop } from './engines/desktop';
 import { useStudio } from './store/useStudio';
 import type { StudioEvent, WorkspaceTab } from './types';
 
@@ -101,6 +102,15 @@ export default function App() {
     useStudio.getState().setProject(project);
     return project;
   }, []);
+
+  const newProject = useCallback(() => {
+    void api.createProject('Untitled project').then((project) => {
+      useStudio.getState().setProject(project);
+      useStudio.getState().resetGeneration();
+      useStudio.getState().setImage(null);
+      notify('success', 'New project created');
+    });
+  }, [notify]);
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -213,12 +223,28 @@ export default function App() {
   }, [handleEvent, notify, setStatus]);
 
   useEffect(() => {
+    if (!isDesktop()) return;
+    const api = window.desktopApi!;
+    const unsubscribers = [
+      api.on('menu:vectorize', () => void startGeneration()),
+      api.on('menu:stop', stopGeneration),
+      api.on('menu:new-project', newProject),
+      api.on('menu:open-image', () => {
+        void api.openImage().then((payload) => {
+          if (payload) void fileFromDesktopImage(payload).then(handleFile);
+        });
+      }),
+    ];
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [startGeneration, stopGeneration, newProject, handleFile]);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setSettingsOpen(false);
         setHelpOpen(false);
       }
-      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      if (!isDesktop() && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         void startGeneration();
       }
@@ -234,14 +260,7 @@ export default function App() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <TopBar
-        onNewProject={() => {
-          void api.createProject('Untitled project').then((project) => {
-            useStudio.getState().setProject(project);
-            useStudio.getState().resetGeneration();
-            useStudio.getState().setImage(null);
-            notify('success', 'New project created');
-          });
-        }}
+        onNewProject={newProject}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
       />

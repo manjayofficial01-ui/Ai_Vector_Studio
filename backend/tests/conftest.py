@@ -28,6 +28,20 @@ async def client() -> httpx.AsyncClient:
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as instance:
         yield instance
 
+    # Drain background generation work while the test event loop is alive.
+    from app.core.jobs import BROKERS, CANCELS, TASKS
+
+    for task in list(TASKS.values()):
+        if not task.done():
+            task.cancel()
+            try:
+                await task
+            except BaseException:
+                pass
+    TASKS.clear()
+    BROKERS.clear()
+    CANCELS.clear()
+
 
 def png_bytes(width: int = 64, height: int = 32, alpha: bool = False) -> bytes:
     mode = "RGBA" if alpha else "RGB"

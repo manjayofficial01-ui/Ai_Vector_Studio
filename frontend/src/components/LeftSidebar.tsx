@@ -3,6 +3,7 @@ import { ChevronDown, CircleStop, ImagePlus, Layers3, Play, RotateCcw, Sparkles,
 import { Button, Field, IconButton, Panel, Toggle } from './ui';
 import { useStudio } from '../store/useStudio';
 import { makeSampleFile, SAMPLE_COUNT } from '../engines/samples';
+import { fileFromDesktopImage, isDesktop } from '../engines/desktop';
 import type { GenerationSettings } from '../types';
 
 interface Props {
@@ -49,6 +50,16 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
 
   const active = providers.find((provider) => provider.id === providerId);
   const busy = ['connecting', 'queued', 'generating', 'continuing', 'validating'].includes(status);
+
+  const chooseFile = () => {
+    if (!isDesktop()) {
+      inputRef.current?.click();
+      return;
+    }
+    void window.desktopApi!.openImage().then((payload) => {
+      if (payload) void fileFromDesktopImage(payload).then(onFile);
+    });
+  };
   const takes = Math.min(12, settings.continuation_limit ?? 6);
   const canResume = status === 'cancelled' || status === 'incomplete' || status === 'error';
 
@@ -75,8 +86,8 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
             <Upload size={20} strokeWidth={1.75} className="text-muted" />
             <p className="text-dense text-ink">Drop an image here</p>
             <p className="text-caption text-muted">PNG, JPG, WebP · max 32 MB</p>
-            <Button size="sm" icon={<ImagePlus size={14} strokeWidth={1.75} />} onClick={() => inputRef.current?.click()}>
-              Browse files
+            <Button size="sm" icon={<ImagePlus size={14} strokeWidth={1.75} />} onClick={chooseFile}>
+              {isDesktop() ? 'Choose image…' : 'Browse files'}
             </Button>
           </div>
         ) : (
@@ -86,7 +97,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                 <img src={imagePreviewUrl} alt="Uploaded source" className="mx-auto max-h-44 w-full object-contain" />
               )}
               <div className="absolute right-1.5 top-1.5 flex gap-1">
-                <IconButton label="Replace image" onClick={() => inputRef.current?.click()}>
+                <IconButton label="Replace image" onClick={chooseFile}>
                   <ImagePlus size={15} strokeWidth={1.75} />
                 </IconButton>
               </div>

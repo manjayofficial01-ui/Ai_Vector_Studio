@@ -2,6 +2,13 @@ import { buildPreviewSvg } from './incrementalSvg';
 import type { ReplayFrame } from './replay';
 
 function download(blob: Blob, filename: string): void {
+  if (window.desktopApi) {
+    void blob
+      .arrayBuffer()
+      .then((buffer) => window.desktopApi!.saveBinary({ defaultName: filename }, new Uint8Array(buffer)))
+      .catch(() => undefined);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

@@ -16,6 +16,19 @@ This is an independent product. It is inspired by the interaction patterns of Ba
 - **Persistence** — SQLite projects, images, generations, events, revisions, checkpoints. No API keys in project files.
 - **Tests** — 24 backend tests and 10 frontend tests passing at time of writing, including a full mock pipeline and unsafe-SVG rejection.
 
+## Desktop app (Electron)
+
+The same workspace also runs as a native desktop application with a managed backend process, native file dialogs, a persistent window layout and an offline font bundle.
+
+```bash
+cd frontend
+npm install
+npm run electron:dev          # Vite + Electron + backend
+npm run electron:build        # installer in frontend/release/
+```
+
+See [docs/electron.md](docs/electron.md) for packaging, data locations and security details.
+
 ## Quick start
 
 ```bash
@@ -56,6 +69,7 @@ To use a real model, add an OpenAI-compatible or native provider with its base U
 - [API reference](docs/api.md)
 - [Custom model integration](docs/custom-models.md)
 - [Limitations](docs/limitations.md)
+- [Electron desktop build](docs/electron.md)
 - [Design system](docs/product/DESIGN-SYSTEM.md)
 - [Roadmap and verification status](docs/product/ROADMAP.md)
 

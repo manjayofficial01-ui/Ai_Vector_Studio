@@ -27,8 +27,16 @@ Stage 1–9 executed. Build complete; release artifacts written.
 - 2026-12-02: frontend design tokens, app shell, streaming store, safe incremental preview, editor, layers, compare, replay, export implemented; fixed typecheck errors and code-split heavy panes.
 - 2026-12-02: Docker, env example, installation/API/custom-model/limitation docs and roadmap written.
 
+## Electron desktop cycle (2026-12-02, later session)
+- Added Electron 33.2.0 shell with contextIsolated/sandboxed preload, native menu, native open/save dialogs, window-state persistence and CSP.
+- Frontend now uses native dialogs when `window.desktopApi` exists; Inter/JetBrains Mono are bundled locally for offline use.
+- Backend accepts `VECTOR_STUDIO_STATIC_DIR`; `package_backend.py` builds a PyInstaller one-file backend.
+- Observed: `npm run electron:pack` produced `frontend/release/win-unpacked/Vector Studio.exe` with backend and frontend resources. Bundled backend exe answered `/health`, `/` and `/api/v1/providers` on port 8123.
+- Typecheck clean, 10 frontend tests pass, 24 backend tests pass (stability rechecked over 8 consecutive runs).
+- Unverified: full installer targets (NSIS/DMG/AppImage) and an actual GUI launch.
+
 ## Exact next step
-Run the application with a real configured multimodal endpoint, exercise the visual UI in a browser, and verify Docker Compose with a running daemon. No code change is pending; these are environment-limited verifications.
+Run the application with a real configured multimodal endpoint, exercise the visual UI in a browser/GUI, and verify Docker Compose with a running daemon. No code change is pending; these are environment-limited verifications.
 
 ## Evidence labels
 Claims use `observed`, `derived`, or `inferred`. Nothing untested is described as passing.

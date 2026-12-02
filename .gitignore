@@ -8,6 +8,10 @@ __pycache__/
 # Node
 frontend/node_modules/
 frontend/dist/
+frontend/release/
+frontend/release-final/
+backend/runtime/
+backend/runtime-test-data/
 
 # Runtime data and secrets
 data/
