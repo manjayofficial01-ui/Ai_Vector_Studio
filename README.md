@@ -35,7 +35,7 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.2.0.exe` (126.0 MB) from the [v0.2.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.2.0).
+1. Download `Ai_Vector_Studio.Setup.0.2.0.exe` (126.2 MB) from the [v0.2.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.2.0).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
@@ -44,7 +44,7 @@ The current installer is unsigned, so Windows SmartScreen may show a warning. Ch
 SHA-256 for the 0.2.0 installer:
 
 ```text
-73636f2da8ef35b0817d0a390eb9ce4ec03ae0e18de0ec95e4a966114569b0d2
+5054e755a54cb995c9b1b6f2125099f1786506bcf7c66627ba98543163e4cab9
 ```
 
 ### Run from source
