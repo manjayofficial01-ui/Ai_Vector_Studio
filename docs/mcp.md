@@ -58,20 +58,20 @@ Use absolute paths — IDEs usually launch MCP servers with their own working di
 The installer ships a standalone MCP executable next to the backend:
 
 ```
-C:\Program Files\Ai_Vector_Studio\resources\backend\runtime\ai-vector-studio-mcp.exe
+%LOCALAPPDATA%\Programs\Ai_Vector_Studio\resources\backend\runtime\ai-vector-studio-mcp.exe
 ```
 
 ```json
 {
   "mcpServers": {
     "ai-vector-studio": {
-      "command": "C:\\Program Files\\Ai_Vector_Studio\\resources\\backend\\runtime\\ai-vector-studio-mcp.exe"
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Ai_Vector_Studio\\resources\\backend\\runtime\\ai-vector-studio-mcp.exe"
     }
   }
 }
 ```
 
-The exact path depends on the installation directory you chose. In Cursor/Claude Desktop the config is JSON; in VS Code-style settings the same object usually goes under `mcp.servers` or an `mcp.json` file — check your editor's MCP documentation for the container key.
+This is the default per-user location (NSIS `perMachine=false`). Expand `%LOCALAPPDATA%` to an absolute path in the config — most IDEs do not expand environment variables in `command`. The exact path depends on the installation directory you chose. In Cursor/Claude Desktop the config is JSON; in VS Code-style settings the same object usually goes under `mcp.servers` or an `mcp.json` file — check your editor's MCP documentation for the container key.
 
 ## Where to put the config
 

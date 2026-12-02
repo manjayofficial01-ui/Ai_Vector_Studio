@@ -114,13 +114,13 @@ Ai_Vector_Studio ships an MCP stdio server, so an AI assistant inside your edito
 {
   "mcpServers": {
     "ai-vector-studio": {
-      "command": "C:\\Program Files\\Ai_Vector_Studio\\resources\\backend\\runtime\\ai-vector-studio-mcp.exe"
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Ai_Vector_Studio\\resources\\backend\\runtime\\ai-vector-studio-mcp.exe"
     }
   }
 }
 ```
 
-Tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. Config locations, environment options and an example prompt are in [docs/mcp.md](docs/mcp.md).
+That is the default per-user install path; substitute your chosen directory. Tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. Config locations, environment options and an example prompt are in [docs/mcp.md](docs/mcp.md).
 
 ## Configuration
 
