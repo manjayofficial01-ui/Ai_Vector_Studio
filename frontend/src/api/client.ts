@@ -113,9 +113,14 @@ export const api = {
       '/svg/compare',
       json('POST')({ original_data_url: original, rendered_data_url: rendered }),
     ),
-  exportFile: (svg: string, format: string, project?: Record<string, unknown>) =>
+  exportFile: (
+    svg: string,
+    format: string,
+    project?: Record<string, unknown>,
+    generationId?: string | null,
+  ) =>
     request<{ content: string; mime: string; filename: string }>(
       '/export',
-      json('POST')({ svg, format, project }),
+      json('POST')({ svg, format, project, generation_id: generationId ?? undefined }),
     ),
 };

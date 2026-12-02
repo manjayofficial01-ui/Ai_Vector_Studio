@@ -3,6 +3,7 @@ import { buildPreviewSvg } from '../engines/incrementalSvg';
 import { ensureStableIds } from './editor';
 import type {
   AppStatus,
+  ArtifactCertificate,
   Generation,
   GenerationSettings,
   ImageRecord,
@@ -33,6 +34,11 @@ export const DEFAULT_SETTINGS: GenerationSettings = {
   scene_plan: false,
   high_resolution_detail: false,
   seed: null,
+  color_mode: 'unlimited',
+  color_count: null,
+  count_transparency: false,
+  optimize_preset: 'none',
+  accessible: true,
 };
 
 interface Stats {
@@ -61,6 +67,7 @@ interface StudioState {
   finalSvg: string;
   events: StudioEvent[];
   validation: ValidationResult | null;
+  certificate: ArtifactCertificate | null;
   layers: SceneTree | null;
   selectedLayerId: string | null;
   stats: Stats;
@@ -90,6 +97,7 @@ interface StudioState {
   flushDeltas: () => void;
   setFinalSvg: (svg: string) => void;
   setValidation: (validation: ValidationResult | null) => void;
+  setCertificate: (certificate: ArtifactCertificate | null) => void;
   setLayers: (layers: SceneTree | null) => void;
   selectLayer: (id: string | null) => void;
   applyEdit: (edit: (svg: string) => string) => void;
@@ -136,6 +144,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   finalSvg: '',
   events: [],
   validation: null,
+  certificate: null,
   layers: null,
   selectedLayerId: null,
   stats: EMPTY_STATS,
@@ -188,9 +197,13 @@ export const useStudio = create<StudioState>((set, get) => ({
     const errorMessage = event.type === 'generation.failed'
       ? String(data.message ?? 'Generation failed')
       : state.errorMessage;
+    const certificate = event.type === 'generation.metrics' && data.certificate
+      ? (data.certificate as ArtifactCertificate)
+      : state.certificate;
     set({
       events: [...state.events, event].slice(-20_000),
       warnings,
+      certificate,
       errorMessage,
       status: nextStatus ?? state.status,
       stats: {
@@ -247,6 +260,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     });
   },
   setValidation: (validation) => set({ validation }),
+  setCertificate: (certificate) => set({ certificate }),
   setLayers: (layers) => set({ layers }),
   selectLayer: (selectedLayerId) => set({ selectedLayerId }),
   applyEdit: (edit) => {
@@ -279,6 +293,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       finalSvg: '',
       events: [],
       validation: null,
+      certificate: null,
       layers: null,
       selectedLayerId: null,
       warnings: [],

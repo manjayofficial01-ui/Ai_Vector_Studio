@@ -274,6 +274,7 @@ async def update_generation(generation_id: str, changes: dict[str, Any]) -> dict
         "raw_output",
         "svg",
         "validation",
+        "certificate",
         "take_count",
         "error",
         "settings",
@@ -286,7 +287,7 @@ async def update_generation(generation_id: str, changes: dict[str, Any]) -> dict
         assignments.append(f"{key}=?")
         values.append(
             json.dumps(value)
-            if key in {"validation", "settings"} and not isinstance(value, str)
+            if key in {"validation", "settings", "certificate"} and not isinstance(value, str)
             else value
         )
     if not assignments:

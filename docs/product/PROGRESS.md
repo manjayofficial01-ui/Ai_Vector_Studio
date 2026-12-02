@@ -67,5 +67,17 @@ Exercise the Electron/desktop GUI with the now-configured xKiro providers and ve
 - **Central finding:** the document's core requirement — a numeric colour count — is table stakes across all five competitors and entirely absent here (`color_simplification` is a boolean prompt string; nothing counts the output's colours). The document's Phase 01, however, describes a classical raster tracer, which this product deliberately is not; the inventory is a requirements catalogue, not an architecture to copy.
 - **Two code-level findings** from static analysis: the server's `ALLOWED_ATTRIBUTES` allow-list is defined but never applied (`backend/app/engines/svg_security.py:35`), so the exported SVG keeps attributes the client preview strips — preview and export disagree; and the generation path has no deterministic post-generation stage, so nothing measures what the product publishes.
 
-## Exact next step (current)
+## Exact next step (at research close)
 Spike the load-bearing unknown behind the cycle 2 backlog: does a deterministic palette pass degrade model-authored geometry? Twenty existing artifacts quantized to 2, 8 and 16 colours, measuring node delta and visual delta, decides whether APP-017 is viable and whether the artifact contract is worth designing. Then commit the image-input fix separately from the xKiro work.
+
+## Artifact-contract cycle (2026-12-02, current session)
+
+- **Secure first:** created `modernize/2026-12-02`; committed the three previously uncommitted workstreams separately (`73598d1` xKiro, `c00c5cd` desktop image input, `6141c24` research). Master untouched at `87c5360`.
+- **Baseline observed:** backend 32 tests, frontend 19 tests; no certificate, no palette guarantee, no deterministic assurance stage, no forward migration; the server's attribute allow-list was dead code while the client maintained its own. Corpus `data/vector-studio.db` had no stored SVG artifacts, so the spike used the deterministic mock provider over five synthetic references.
+- **Spike settled:** 20 quantisations (5 sources × targets 2/4/6/8). Node counts, path counts and every `d` attribute were byte-identical; cost is colour shift (mean ΔE 0.1–48.1) and occasional gradient collapse. Recorded in `docs/product/VALIDATION.md`. The spike also exposed the implicit-black-fill-on-`<line>` measurement bug, now fixed and regression-tested.
+- **Built:** APP-017 palette enforcement, APP-018 certificate, APP-020 server allow-list, APP-021 accessible SVG, APP-022 optimiser in the generation path, APP-024 provenance. Added `BASELINE.md`, `VALIDATION.md`, `CHANGELOG.md` and ADR-003/004/005; updated `ROADMAP.md`, `RESEARCH.md`, `docs/api.md`.
+- **Observed verification:** backend **51 passed** (`pytest -q`, no warnings); frontend **24 passed**, `npm run lint` clean, `npm run build` successful. New API integration test asserts the certificate/export metadata and that a configured API key never leaves the server.
+- **Not verified:** real-provider colour fidelity after enforcement, manual screen-reader check, Docker daemon and GUI launch. APP-019, APP-023 and APP-025 remain proposed.
+
+## Exact next step (current)
+Run the independent review over the committed diff, then verify with a real multimodal endpoint (and the desktop GUI when available) that the certificate panel and constrained palettes behave on genuine model output. No further code change is pending from the research backlog.

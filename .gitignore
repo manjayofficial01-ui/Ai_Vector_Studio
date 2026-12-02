@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 *.tsbuildinfo
 .pytest_cache/
+backend/.pytest-basetemp/
 *.egg-info/
 
 # Node

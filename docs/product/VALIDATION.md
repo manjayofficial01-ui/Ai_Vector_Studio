@@ -1,0 +1,42 @@
+# Validation record — cycle 2
+
+Evidence labels follow the research convention: **observed** (measured here), **derived** (computed from observed values), **inferred** (judgement), **unknown**.
+
+## APP-017 spike: does deterministic palette enforcement degrade geometry?
+
+**Question** (`docs/product/RESEARCH.md`): the PDF asks for explicit colour-count control with predictable output geometry. If enforcing a count destroys the model's geometry, the feature cannot ship as a post-generation guarantee.
+
+**Method** (observed): five deterministic reference images — solid, gradient, checkerboard, translucent-alpha, seeded noise — were vectorised with the bundled mock provider (`build_mock_svg`), sanitized through `validate_svg(repair=True)`, then passed through `enforce_palette(svg, target, "max")` for targets 2, 4, 6 and 8. Before/after geometry comes from `measure()`; `d` strings were compared element-by-element. Each run was repeated to check determinism and re-run on its own output to check idempotence.
+
+| Source | Opaque before | Target | Opaque after | Nodes | Paths | Mean / max ΔE (CIE76) | Gradients collapsed | Deterministic | Idempotent |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| solid | 6 | 2 | 2 | 21 → 21 | 1 → 1 | 24.8 / 48.7 | 2 | yes | yes |
+| solid | 6 | 4 | 4 | 21 → 21 | 1 → 1 | 5.0 / 45.3 | 1 | yes | yes |
+| gradient | 6 | 2 | 2 | 21 → 21 | 1 → 1 | 20.6 / 78.3 | 1 | yes | yes |
+| gradient | 6 | 4 | 4 | 21 → 21 | 1 → 1 | 8.7 / 26.1 | 1 | yes | yes |
+| checker | 6 | 2 | 2 | 21 → 21 | 1 → 1 | 48.1 / 102.6 | 1 | yes | yes |
+| checker | 6 | 4 | 4 | 21 → 21 | 1 → 1 | 3.5 / 10.5 | 1 | yes | yes |
+| alpha | 6 | 2 | 2 | 21 → 21 | 1 → 1 | 45.5 / 72.7 | 1 | yes | yes |
+| alpha | 6 | 4 | 4 | 21 → 21 | 1 → 1 | 0.1 / 0.8 | 1 | yes | yes |
+| noise | 6 | 2 | 2 | 21 → 21 | 1 → 1 | 12.2 / 32.9 | 2 | yes | yes |
+| noise | 6 | 4 | 4 | 21 → 21 | 1 → 1 | 6.0 / 17.9 | 1 | yes | yes |
+
+Targets 6 and 8 were no-ops in all five cases (6 → 6, ΔE 0), as expected when the source already satisfies the target.
+
+**Observed**: every `d` attribute, node count and path count was byte-identical before and after enforcement in all 20 runs. No run reported `exceeds-target`. Translucent paints survived as alpha variants; at target 4 the alpha corpus measured 4 opaque colours plus 1 translucent tint.
+
+**Derived**: geometry degradation under the palette pass is zero by construction — the pass only rewrites colour declarations, never geometry attributes. The measurable cost is colour: mean ΔE ranges 0.1–48.1 at target 4 and 12.2–48.1 at target 2; the checkerboard at target 2 is the worst case (max ΔE 102.6) and is also the case where two gradient stops collapse onto one colour.
+
+**Decision** (inferred): ship the pass as an opt-in guarantee. Default `color_mode="unlimited"` preserves existing output. `max` is the safe default for constrained work; `exact` reports when the source has fewer colours than requested. Report ΔE and gradient collapses in the certificate so the cost is visible rather than hidden. Never claim geometric fidelity from this spike: it only establishes that geometry is untouched by our pass, not that the model's shapes match the reference image.
+
+**Bug found by the spike** (observed): the measurer initially counted SVG's implicit black fill on `<line>` elements as a visible colour, so the certificate reported one more palette entry than was actually painted. Fixed in `artifact.py` and `palette.py`; locked by `test_line_default_fill_is_not_a_phantom_colour`. The post-fix API test asserts `colors.opaque == palette.after_opaque`.
+
+## Automated checks
+
+- `backend`: 51 tests passing (`pytest -q`), covering measurement, palette properties (count, geometry invariance, determinism, idempotence, alpha preservation, strict mode), assurance order, provenance allow-list, sanitizer fixed point, client/server allow-list agreement, generation certificate and export metadata.
+- `frontend`: see the final cycle report for the current `npm test` / `npm run lint` / `npm run build` results.
+
+## Still unknown
+
+- Model-level colour fidelity after enforcement for real providers (only the deterministic mock provider was available in this environment).
+- Whether users prefer `max` or `exact` as the default once the control is exposed; the product keeps `unlimited` as the compatibility-preserving default.

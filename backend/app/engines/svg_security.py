@@ -16,7 +16,13 @@ from defusedxml import ElementTree as DefusedET
 from app.config import settings
 
 SVG_NS = "http://www.w3.org/2000/svg"
+XML_NS = "http://www.w3.org/XML/1998/namespace"
+XLINK_NS = "http://www.w3.org/1999/xlink"
 ET.register_namespace("", SVG_NS)
+# Qualified names survive re-serialisation with these prefixes instead of
+# generated ns0/ns1 aliases, so the client sees the same attribute names.
+ET.register_namespace("xml", XML_NS)
+ET.register_namespace("xlink", XLINK_NS)
 
 ALLOWED_ELEMENTS = frozenset(
     {
@@ -99,6 +105,24 @@ class SanitizationResult:
 
 def localname(tag: str) -> str:
     return tag.split("}", 1)[-1] if "}" in tag else tag
+
+
+XMLNS_NS = "http://www.w3.org/2000/xmlns/"
+_QUALIFIED_EXCEPTIONS = frozenset(
+    {"{" + XML_NS + "}space", "xml:space", "{" + XLINK_NS + "}href", "xlink:href"}
+)
+
+
+def _is_allowed_attribute(name: str) -> bool:
+    if name.startswith("{" + XMLNS_NS + "}") or name == "xmlns":
+        return True
+    if name in _QUALIFIED_EXCEPTIONS:
+        return True
+    # Namespaces other than xml/xlink/xmlns are not part of the product's SVG
+    # vocabulary; the client strips them too.
+    if "}" in name or ":" in name:
+        return False
+    return name in ALLOWED_ATTRIBUTES
 
 
 def strip_markdown(text: str) -> str:
@@ -308,15 +332,22 @@ def sanitize_svg(text: str) -> SanitizationResult:
                     SanitizationIssue("warning", "attribute-length", f"Removed oversized attribute: {name}")
                 )
                 continue
+            # The allow-list is authoritative: anything outside it goes, so the
+            # server output matches what the client preview keeps. Namespace
+            # declarations are not presentation attributes and are exempt.
+            if not _is_allowed_attribute(name):
+                del element.attrib[name]
+                stats["removed_attributes"] += 1
+                issues.append(
+                    SanitizationIssue("warning", "unsupported-attribute", f"Removed unsupported attribute: {localname(name)}")
+                )
+                continue
             if not _validate_attribute(name, value, stats):
                 del element.attrib[name]
                 stats["removed_attributes"] += 1
                 issues.append(
                     SanitizationIssue("warning", "unsafe-attribute", f"Removed unsafe attribute: {name}")
                 )
-                continue
-            if localname(name) == "href" and value.startswith("#"):
-                pass
 
     try:
         walk(root, 0)

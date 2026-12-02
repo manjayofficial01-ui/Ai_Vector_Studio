@@ -45,9 +45,9 @@ Base path: `/api/v1`. All bodies are JSON unless noted. Errors use:
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/v1/generations` | Start job; body `{project_id, image_id, provider_id, settings}` |
-| GET | `/api/v1/generations/:id` | Current state, raw output, validated SVG |
-| GET | `/api/v1/generations` | List, optionally `?project_id=` |
+| POST | `/api/v1/generations` | Start job; body `{project_id, image_id, provider_id, settings}` (settings below) |
+| GET | `/api/v1/generations/:id` | Current state, raw output, validated SVG, `certificate`, `settings` |
+| GET | `/api/v1/generations` | List, optionally `?project_id=`; each row includes the parsed certificate |
 | GET | `/api/v1/generations/:id/events` | SSE stream; supports `?lastEventId=` and `Last-Event-ID` |
 | GET | `/api/v1/generations/:id/replay` | Recorded deltas and checkpoints |
 | POST | `/api/v1/generations/:id/cancel` | Request cancellation |
@@ -61,6 +61,20 @@ event: generation.delta
 data: {"jobId":"gen_…","seq":17,"type":"generation.delta","ts":"…","data":{"delta":"<svg …","offset":42,"take":1}}
 ```
 
+### Artifact contract settings
+
+`settings` accepts the existing generation controls plus these opt-in fields:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `color_mode` | `unlimited` \| `max` \| `exact` | `unlimited` | Deterministic post-generation palette enforcement; `max` never exceeds N, `exact` reports when N is unreachable |
+| `color_count` | int 2–256 | `null` | Target number of distinct **opaque** colours; translucent paints are preserved as alpha tints unless `count_transparency` is set |
+| `count_transparency` | bool | `false` | Key the palette on RGBA, so distinct alpha values consume slots |
+| `optimize_preset` | `none` \| `preserve` \| `balanced` \| `minimize` | `none` | Run the existing optimiser inside the generation path before palette enforcement |
+| `accessible` | bool | `true` | Guarantee `role="img"`, `<title>` and `<desc>` on the published SVG |
+
+The assurance order is optimise → palette → accessibility → provenance → measure. The `generation.metrics` SSE event carries `data.certificate` (schema `vector-studio/artifact/1`), and the completed generation row stores the same object. The certificate reports measured colours, geometry, effects, true-vector status, optional optimisation/palette/fidelity reports and warnings. `fidelity` is descriptive (frequency-weighted palette ΔE to the reference), not a semantic accuracy score.
+
 Event types: `job.started`, `job.queued`, `image.preprocessed`, `model.connected`, `generation.delta`, `generation.metrics`, `generation.checkpoint`, `preview.updated`, `continuation.started`, `validation.started`, `validation.warning`, `repair.started`, `generation.completed`, `generation.cancelled`, `generation.failed`. Heartbeats are emitted as comments after 15 s of silence.
 
 ## SVG tools
@@ -73,9 +87,11 @@ Event types: `job.started`, `job.queued`, `image.preprocessed`, `model.connected
 | POST | `/api/v1/svg/layers` | `{svg}` → semantic tree and stats |
 | POST | `/api/v1/svg/compare` | Two data URLs → SSIM, edge, color, pixel metrics |
 | POST | `/api/v1/svg/scene?image_id=` | Deterministic scene plan |
-| POST | `/api/v1/export` | `{svg, format, project}` → content, mime, filename |
+| POST | `/api/v1/export` | `{svg, format, project, generation_id?}` → content, mime, filename |
 
 Export formats: `svg`, `svg-browser`, `svg-editor`, `svg-compact`, `raw`, `project`.
+
+When `generation_id` is supplied, the server reads that generation and its provider record, then embeds a provenance block (`<metadata id="vs-provenance">`) with generation id, provider id/type, model id, mode and a settings digest — never credentials. Full SVG profiles also embed a freshly measured certificate (`<metadata id="vs-certificate">`). The lean profiles `svg-browser` and `svg-compact` strip inherited metadata and do not attach either block; they keep accessible title semantics. `project` export includes a `provenance` object. Palette counts describe opaque colours by default, so a translucent tint may remain in the document without consuming a target slot.
 
 ## Multi-worker note
 

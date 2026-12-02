@@ -51,7 +51,7 @@ const ALLOWED_ATTRIBUTES = new Set([
   'clipPathUnits', 'maskUnits', 'maskContentUnits', 'filterUnits',
   'primitiveUnits', 'stdDeviation', 'dx', 'dy', 'in', 'in2', 'mode',
   'type', 'values', 'tableValues', 'slope', 'intercept', 'amplitude',
-  'exponent', 'result', 'href', 'role', 'aria-label', 'xmlns',
+  'exponent', 'result', 'href', 'xlink:href', 'role', 'aria-label', 'target', 'xmlns',
   'xmlns:xlink', 'refX', 'refY', 'markerWidth', 'markerHeight',
   'orient', 'markerUnits', 'startOffset', 'method',
 ]);

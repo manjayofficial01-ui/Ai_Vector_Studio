@@ -109,6 +109,11 @@ async def init_db() -> None:
             columns = {row[1] for row in await cur.fetchall()}
         if "api_key_env" not in columns:
             await db.execute("ALTER TABLE providers ADD COLUMN api_key_env TEXT")
+        # Forward migration for the artifact certificate (assurance stage).
+        async with db.execute("PRAGMA table_info(generations)") as cur:
+            generation_columns = {row[1] for row in await cur.fetchall()}
+        if "certificate" not in generation_columns:
+            await db.execute("ALTER TABLE generations ADD COLUMN certificate TEXT")
         await db.commit()
 
 

@@ -93,7 +93,7 @@ The five competitors expose colour count as a **request** to their engine, and n
 
 ### Open questions
 
-- Does a deterministic palette pass degrade the model's geometry? No experiment has been run. This is the load-bearing unknown behind every colour decision, and it should be settled by a spike before the contract is designed.
+- ~~Does a deterministic palette pass degrade the model's geometry?~~ **Settled (2026-12-02):** the spike in `docs/product/VALIDATION.md` measured 20 quantisations over five generated artifacts. Node counts, path counts and every `d` attribute were unchanged; the cost is colour shift (mean ΔE 0.1–48.1), now reported in the certificate. Model-level fidelity to the source image with real providers remains unmeasured.
 - Will users pay for a guarantee, or do they want a request? The competitive evidence supports the guarantee, but no user has been asked.
 - Is the manual-editing ceiling a genuine limitation for the target users, or a correct scoping decision? The gap analysis lists twenty-two absent editing items; without user evidence that is an assumption, not a validated position.
 - What is the real cost and latency envelope per artifact across providers? No measurement exists, so no performance claim can be made.

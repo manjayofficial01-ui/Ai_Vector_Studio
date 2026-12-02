@@ -24,7 +24,7 @@ import {
   setTextContent,
   setVisibility,
 } from '../store/editor';
-import type { LayerNode } from '../types';
+import type { ArtifactCertificate, LayerNode } from '../types';
 import { api } from '../api/client';
 
 function LayerRow({ node, depth }: { node: LayerNode; depth: number }) {
@@ -76,6 +76,88 @@ function matches(node: LayerNode, query: string): boolean {
   );
 }
 
+function Metric({ label, value, tone }: { label: string; value: string; tone?: 'success' | 'warning' | 'danger' }) {
+  const colour = tone === 'success' ? 'text-success' : tone === 'warning' ? 'text-warning' : tone === 'danger' ? 'text-danger' : 'text-ink';
+  return (
+    <div className="flex justify-between gap-2">
+      <span className="text-muted">{label}</span>
+      <span className={`vs-mono ${colour}`}>{value}</span>
+    </div>
+  );
+}
+
+function CertificatePanel({ certificate }: { certificate: ArtifactCertificate | null }) {
+  if (!certificate) {
+    return <p className="text-caption text-muted">Generate a vector to inspect its measured artifact certificate.</p>;
+  }
+  const { colors, geometry, effects, vector, palette, optimization, fidelity } = certificate;
+
+  return (
+    <div className="space-y-2 text-caption">
+      <Metric label="Schema" value={certificate.schema} />
+      <Metric label="Published bytes" value={certificate.size_bytes.toLocaleString()} />
+      <Metric label="Colours" value={`${colors.actual} · ${colors.opaque} opaque`} />
+      <Metric label="Translucent" value={`${colors.translucent}`} />
+      <Metric label="Paths / nodes" value={`${geometry.paths} / ${geometry.nodes}`} />
+      <Metric label="Elements / primitives" value={`${geometry.elements} / ${geometry.primitives}`} />
+      <Metric label="Gradients / stops" value={`${effects.gradients} / ${effects.stops}`} />
+      <Metric
+        label="True vector"
+        value={vector.true_vector ? 'yes' : 'no'}
+        tone={vector.true_vector ? 'success' : 'warning'}
+      />
+      <div className="flex flex-wrap gap-1 pt-1" aria-label="Measured palette">
+        {colors.palette.slice(0, 12).map((entry) => (
+          <span
+            key={`${entry.hex}-${entry.roles.join('-')}`}
+            title={`${entry.hex} · ${entry.uses} uses · ${entry.roles.join(', ')}`}
+            className="h-4 w-4 rounded-sm border border-border"
+            style={{ background: entry.hex }}
+          />
+        ))}
+      </div>
+
+      {palette && (
+        <div className="border-t border-border pt-2">
+          <p className="vs-label mb-1">Palette enforcement</p>
+          <Metric label="Mode / target" value={`${palette.mode} · ${palette.requested ?? '—'}`} />
+          <Metric label="Opaque colours" value={`${palette.before} → ${palette.after}`} />
+          <Metric label="Mean ΔE" value={palette.mean_delta_e.toFixed(1)} />
+          <Metric label="Max ΔE" value={palette.max_delta_e.toFixed(1)} />
+          <Metric label="Collapsed gradients" value={`${palette.collapsed_gradients}`} tone={palette.collapsed_gradients ? 'warning' : undefined} />
+          {palette.divergence && <Metric label="Divergence" value={palette.divergence} tone="warning" />}
+        </div>
+      )}
+
+      {optimization && (
+        <div className="border-t border-border pt-2">
+          <p className="vs-label mb-1">Optimisation</p>
+          <Metric label="Preset" value={optimization.preset} />
+          <Metric label="Nodes" value={`${optimization.before_nodes} → ${optimization.after_nodes}`} />
+          <Metric label="Bytes" value={`${optimization.before_bytes} → ${optimization.after_bytes}`} />
+        </div>
+      )}
+
+      {fidelity && (
+        <div className="border-t border-border pt-2">
+          <p className="vs-label mb-1">Reference fidelity</p>
+          <Metric label="Palette ΔE" value={fidelity.palette_delta_e_mean.toFixed(1)} />
+          <Metric label="Reference colours" value={`${fidelity.reference_colors}`} />
+          <p className="text-micro text-muted">{fidelity.note}</p>
+        </div>
+      )}
+
+      {certificate.warnings.length > 0 && (
+        <div className="border-t border-border pt-2">
+          {certificate.warnings.map((warning, index) => (
+            <p key={`${warning}-${index}`} className="text-micro text-warning">{warning}</p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RightSidebar() {
   const {
     layers,
@@ -83,6 +165,7 @@ export function RightSidebar() {
     finalSvg,
     previewSvg,
     validation,
+    certificate,
     applyEdit,
     selectLayer,
     optimizedSvg,
@@ -256,6 +339,10 @@ export function RightSidebar() {
             ))}
           </div>
         )}
+      </Panel>
+
+      <Panel title="Artifact certificate" action={<span className="text-micro text-muted">measured</span>}>
+        <CertificatePanel certificate={certificate} />
       </Panel>
 
       <Panel title="Optimization">

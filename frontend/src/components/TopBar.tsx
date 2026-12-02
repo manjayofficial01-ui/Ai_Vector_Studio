@@ -33,6 +33,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
     previewSvg,
     notify,
     image,
+    generation,
   } = useStudio();
   const [menuOpen, setMenuOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -44,7 +45,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
   const quickDownload = async () => {
     if (!document) return;
     try {
-      const result = await api.exportFile(document, 'svg');
+      const result = await api.exportFile(document, 'svg', undefined, generation?.id);
       downloadText(result.content, result.filename, result.mime);
       notify('success', 'SVG downloaded');
     } catch (error) {
@@ -66,11 +67,16 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         return;
       }
       if (kind === 'svg' || kind === 'svg-browser' || kind === 'svg-editor' || kind === 'svg-compact' || kind === 'raw' || kind === 'project') {
-        const result = await api.exportFile(document, kind, {
-          id: project?.id,
-          title: project?.title,
-          imageId: image?.id,
-        });
+        const result = await api.exportFile(
+          document,
+          kind,
+          {
+            id: project?.id,
+            title: project?.title,
+            imageId: image?.id,
+          },
+          generation?.id,
+        );
         downloadText(result.content, result.filename, result.mime);
         notify('success', `${kind} exported`);
         return;

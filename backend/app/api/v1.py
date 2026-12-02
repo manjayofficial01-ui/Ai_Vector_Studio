@@ -20,6 +20,7 @@ from app.engines.ingestion import ingest_image
 from app.engines.optimization import optimize
 from app.engines.preprocessing import preprocess_image
 from app.engines.providers.registry import create_provider, provider_types
+from app.engines.provenance import build_provenance
 from app.engines.replay import build_replay
 from app.engines.scene import heuristic_plan
 from app.engines.semantic import build_scene_tree
@@ -45,7 +46,7 @@ router = APIRouter(prefix=settings.api_prefix)
 
 def _generation_out(row: dict[str, Any]) -> GenerationOut:
     record = dict(row)
-    for key in ("validation", "settings"):
+    for key in ("validation", "settings", "certificate"):
         value = record.get(key)
         if isinstance(value, str):
             try:
@@ -260,7 +261,12 @@ async def get_generation(generation_id: str) -> GenerationOut:
 async def list_generations(project_id: str | None = None) -> list[dict[str, Any]]:
     rows = await repo.list_generations(project_id)
     return [
-        {**row, "settings": json.loads(row.get("settings") or "{}")} for row in rows
+        {
+            **row,
+            "settings": json.loads(row.get("settings") or "{}"),
+            "certificate": json.loads(row["certificate"]) if row.get("certificate") else None,
+        }
+        for row in rows
     ]
 
 
@@ -394,7 +400,25 @@ async def layers_route(payload: ValidateRequest) -> dict[str, Any]:
 
 @router.post("/export")
 async def export(payload: ExportRequest) -> dict[str, Any]:
+    provenance: dict[str, Any] | None = None
+    if payload.generation_id:
+        # Read the record server-side: the client never asserts the provider or model.
+        generation = await repo.get_generation(payload.generation_id)
+        if generation is not None:
+            stored = generation.get("settings") or {}
+            if isinstance(stored, str):
+                try:
+                    stored = json.loads(stored)
+                except json.JSONDecodeError:
+                    stored = {}
+            provider = await repo.get_provider(generation["provider_id"]) or {}
+            provenance = build_provenance(
+                generation_id=generation["id"],
+                settings=stored,
+                provider={"id": provider.get("id"), "type": provider.get("type"), "model_id": provider.get("model_id")},
+                mode=generation.get("mode"),
+            )
     try:
-        return build_export(payload.svg, payload.format, payload.project)
+        return build_export(payload.svg, payload.format, payload.project, provenance=provenance)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc

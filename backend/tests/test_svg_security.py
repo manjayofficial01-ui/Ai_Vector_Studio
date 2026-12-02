@@ -1,6 +1,14 @@
 from __future__ import annotations
 
-from app.engines.svg_security import sanitize_svg
+import re
+from pathlib import Path
+
+from app.engines.svg_security import (
+    ALLOWED_ATTRIBUTES,
+    XLINK_NS,
+    XML_NS,
+    sanitize_svg,
+)
 from app.engines.validation import validate_svg
 
 VALID = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -83,3 +91,65 @@ def test_repair_closes_document() -> None:
     result = validate_svg(VALID.replace("</svg>", ""), repair=True)
     assert result.valid
     assert result.complete
+
+
+def test_unsupported_attributes_are_removed_by_the_allow_list() -> None:
+    payload = VALID.replace(
+        '<rect id="bg"', '<rect id="bg" data-debug="leak" aria-hidden="true" aria-label="Background"'
+    )
+    result = sanitize_svg(payload)
+    assert not result.errors
+    assert "data-debug" not in (result.svg or "")
+    assert "aria-hidden" not in (result.svg or "")
+    assert "aria-label" in (result.svg or "")
+    removed = {issue.code for issue in result.issues}
+    assert "unsupported-attribute" in removed
+
+
+def test_sanitizer_reaches_a_fixed_point() -> None:
+    payload = VALID.replace("</svg>", '<g><path d="M0 0 L1 1"/></g></svg>')
+    first = sanitize_svg(payload)
+    assert first.svg
+    second = sanitize_svg(first.svg)
+    assert second.svg == first.svg
+    assert not second.errors
+
+
+def test_client_allow_list_never_exceeds_server_allow_list() -> None:
+    """The preview must not keep an attribute the server would strip on export."""
+    client_source = (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "src"
+        / "engines"
+        / "incrementalSvg.ts"
+    ).read_text(encoding="utf-8")
+    block = re.search(
+        r"const ALLOWED_ATTRIBUTES = new Set\(\[(.*?)\]\);", client_source, re.S
+    )
+    assert block is not None
+    client = set(re.findall(r"'([^']+)'", block.group(1)))
+    # Namespace declarations are exempt on the server; the two qualified
+    # attributes it supports are allow-listed by their expanded names.
+    client -= {"xmlns", "xmlns:xlink"}
+    qualified = {"xml:space": "{" + XML_NS + "}space", "xlink:href": "{" + XLINK_NS + "}href"}
+    client = {qualified.get(name, name) for name in client}
+    assert client <= ALLOWED_ATTRIBUTES | set(qualified.values()), sorted(
+        client - ALLOWED_ATTRIBUTES - set(qualified.values())
+    )
+
+
+def test_qualified_attributes_survive_with_the_same_names() -> None:
+    payload = (
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">'
+        '<defs><rect id="r" width="2" height="2"/></defs>'
+        '<text xml:space="preserve">a  b</text>'
+        '<use xlink:href="#r"/>'
+        '<use xlink:href="https://evil.example/x.svg"/>'
+        '</svg>'
+    )
+    result = sanitize_svg(payload)
+    assert not result.errors
+    assert 'xml:space="preserve"' in (result.svg or "")
+    assert 'xlink:href="#r"' in (result.svg or "")
+    assert "evil.example" not in (result.svg or "")

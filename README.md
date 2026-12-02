@@ -12,9 +12,10 @@ This is an independent product. It is inspired by the interaction patterns of Ba
 - **Generation** — true token/chunk streaming over SSE, typed events with monotonic sequence numbers, stop, resume, bounded continuation takes, circuit breaker.
 - **Rendering** — incremental tokenizer produces a sanitized temporary preview; the canonical buffer is never modified.
 - **SVG engines** — strict defusedxml sanitization, validation, repair, semantic layer tree, three optimization presets, visual fidelity diagnostics, export profiles.
+- **Artifact contract** — optional deterministic colour-count enforcement, optimiser inside the generation path, accessible SVG semantics, a measured artifact certificate (colours, nodes, paths, gradient use, true-vector status, palette ΔE) and server-authored export provenance with no credentials.
 - **Workspace** — CodeMirror source editor, layer tree and property editing, before/after comparison, genuine stream replay with WebM export, light/dark themes.
 - **Persistence** — SQLite projects, images, generations, events, revisions, checkpoints. No API keys in project files.
-- **Tests** — 24 backend tests and 10 frontend tests passing at time of writing, including a full mock pipeline and unsafe-SVG rejection.
+- **Tests** — 51 backend tests and 24 frontend tests passing at the time of writing, including a full mock pipeline, unsafe-SVG rejection, palette property tests and export-provenance checks.
 
 ## Desktop app (Electron)
 
@@ -72,6 +73,7 @@ To use a real model, add an OpenAI-compatible or native provider with its base U
 - [Electron desktop build](docs/electron.md)
 - [Design system](docs/product/DESIGN-SYSTEM.md)
 - [Roadmap and verification status](docs/product/ROADMAP.md)
+- [Artifact-contract validation](docs/product/VALIDATION.md)
 
 ## Honest status
 

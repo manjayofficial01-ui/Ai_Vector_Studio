@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ORMModel(BaseModel):
@@ -161,6 +161,21 @@ class GenerationSettings(BaseModel):
     scene_plan: bool = False
     high_resolution_detail: bool = False
     seed: int | None = None
+    # Artifact contract (enforced deterministically after generation).
+    color_mode: Literal["unlimited", "max", "exact"] = "unlimited"
+    color_count: int | None = Field(default=None, ge=2, le=256)
+    count_transparency: bool = False
+    optimize_preset: Literal["none", "preserve", "balanced", "minimize"] = "none"
+    accessible: bool = True
+
+    @model_validator(mode="after")
+    def colour_count_required(self) -> "GenerationSettings":
+        if self.color_mode != "unlimited" and self.color_count is None:
+            raise ValueError("color_count is required when color_mode is not unlimited")
+        return self
+
+
+COLOR_COUNT_PRESETS = (2, 4, 6, 8, 12, 16, 32, 64, 128, 256)
 
 
 class GenerationCreate(BaseModel):
@@ -185,6 +200,8 @@ class GenerationOut(ORMModel):
     raw_output: str | None
     svg: str | None
     validation: dict[str, Any] | None
+    certificate: dict[str, Any] | None = None
+    settings: dict[str, Any] | None = None
     error: str | None
     created_at: str
     updated_at: str
@@ -266,6 +283,10 @@ class ExportRequest(BaseModel):
     svg: str
     format: Literal["svg", "svg-browser", "svg-editor", "svg-compact", "raw", "project"]
     project: dict[str, Any] | None = None
+    # When given, the server attaches provenance and a fresh certificate
+    # measured on the exported bytes. The record is read server-side so the
+    # client cannot assert a provider or model it did not use.
+    generation_id: str | None = None
 
 
 class ExportResult(BaseModel):

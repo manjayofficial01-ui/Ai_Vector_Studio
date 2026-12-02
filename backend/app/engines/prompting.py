@@ -141,6 +141,10 @@ def build_prompts(
         guidance += f" Detail preservation: {settings.detail_preservation}."
     if settings.color_simplification is not None:
         guidance += f" Color simplification: {'enabled' if settings.color_simplification else 'disabled'}."
+    if settings.color_mode != "unlimited" and settings.color_count:
+        # Guidance only; the palette is enforced deterministically afterwards.
+        qualifier = "exactly" if settings.color_mode == "exact" else "at most"
+        guidance += f" Use {qualifier} {settings.color_count} distinct colours."
     if settings.text_preservation is not None:
         guidance += f" Preserve legible text: {'yes' if settings.text_preservation else 'no'}."
     if settings.background_treatment:

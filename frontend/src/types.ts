@@ -64,6 +64,11 @@ export interface TransformMetadata {
   padding: number[];
 }
 
+export const COLOR_COUNT_PRESETS = [2, 4, 6, 8, 12, 16, 32, 64, 128, 256] as const;
+
+export type ColorMode = 'unlimited' | 'max' | 'exact';
+export type OptimizePreset = 'none' | 'preserve' | 'balanced' | 'minimize';
+
 export interface GenerationSettings {
   mode: 'auto' | 'precision' | 'illustration' | 'photo' | 'custom';
   temperature: number | null;
@@ -80,6 +85,74 @@ export interface GenerationSettings {
   scene_plan: boolean;
   high_resolution_detail: boolean;
   seed: number | null;
+  // Artifact contract — enforced on the server after generation.
+  color_mode: ColorMode;
+  color_count: number | null;
+  count_transparency: boolean;
+  optimize_preset: OptimizePreset;
+  accessible: boolean;
+}
+
+export interface ArtifactCertificate {
+  schema: string;
+  size_bytes: number;
+  colors: {
+    actual: number;
+    opaque: number;
+    translucent: number;
+    palette: Array<{ hex: string; uses: number; roles: string[]; translucent?: boolean }>;
+    unresolvable_paints: number;
+    policy: string;
+  };
+  geometry: {
+    elements: number;
+    groups: number;
+    paths: number;
+    nodes: number;
+    primitives: number;
+    text: number;
+    path_commands: number;
+  };
+  effects: {
+    gradients: number;
+    stops: number;
+    masks: number;
+    clip_paths: number;
+    patterns: number;
+    filters: number;
+    translucent_elements: number;
+    paint_servers_used: number;
+  };
+  vector: { true_vector: boolean; raster_images: number; embedded_data: number };
+  optimization: {
+    preset: string;
+    before_nodes: number;
+    after_nodes: number;
+    before_bytes: number;
+    after_bytes: number;
+    changes: string[];
+  } | null;
+  palette: {
+    requested: number | null;
+    mode: string;
+    before: number;
+    after: number;
+    before_opaque: number;
+    after_opaque: number;
+    merged: Array<{ from: string; to: string; uses: number; deltaE: number }>;
+    collapsed_gradients: number;
+    redundant_boundaries: number;
+    mean_delta_e: number;
+    max_delta_e: number;
+    divergence: string | null;
+  } | null;
+  fidelity: {
+    method: string;
+    palette_delta_e_mean: number;
+    reference_colors: number;
+    note: string;
+  } | null;
+  warnings: string[];
 }
 
 export interface Generation {
@@ -93,6 +166,8 @@ export interface Generation {
   raw_output: string | null;
   svg: string | null;
   validation: ValidationResult | null;
+  certificate: ArtifactCertificate | null;
+  settings: Record<string, unknown> | null;
   error: string | null;
   created_at: string;
   updated_at: string;

@@ -193,6 +193,7 @@ export default function App() {
       void api.getGeneration(event.jobId).then(async (generation) => {
         const next = useStudio.getState();
         next.setGeneration(generation);
+        next.setCertificate(generation.certificate ?? null);
         if (generation.svg) {
           next.setFinalSvg(generation.svg);
           next.setValidation(generation.validation);

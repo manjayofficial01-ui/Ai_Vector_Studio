@@ -5,7 +5,7 @@ import { useStudio } from '../store/useStudio';
 import { makeSampleFile, SAMPLE_COUNT } from '../engines/samples';
 import { fileFromDesktopImage, isDesktop } from '../engines/desktop';
 import { describeUploadFailure, formatBytes } from '../engines/imageInput';
-import type { GenerationSettings } from '../types';
+import { COLOR_COUNT_PRESETS, type GenerationSettings } from '../types';
 
 interface Props {
   onFile: (file: File) => void;
@@ -224,6 +224,77 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
               </Field>
               <Toggle label="Scene analysis pass" checked={settings.scene_plan} onChange={(value) => updateSettings({ scene_plan: value })} />
               <Toggle label="Automatic repair" checked={settings.auto_repair} onChange={(value) => updateSettings({ auto_repair: value })} />
+
+              <div className="border-t border-border pt-2">
+                <p className="vs-label mb-1.5">Artifact contract</p>
+                <Field label="Colour count" hint="enforced on the server">
+                  <select
+                    aria-label="Colour count mode"
+                    value={settings.color_mode}
+                    onChange={(event) => {
+                      const colorMode = event.target.value as GenerationSettings['color_mode'];
+                      updateSettings({
+                        color_mode: colorMode,
+                        ...(colorMode !== 'unlimited' && !settings.color_count ? { color_count: 8 } : {}),
+                      });
+                    }}
+                    className="vs-input"
+                  >
+                    <option value="unlimited">Unlimited</option>
+                    <option value="max">At most N colours</option>
+                    <option value="exact">Exactly N colours</option>
+                  </select>
+                </Field>
+                {settings.color_mode !== 'unlimited' && (
+                  <>
+                    <Field label="Reference colours" hint={`${settings.color_count ?? 8}`}>
+                      <div className="grid grid-cols-5 gap-1" role="group" aria-label="Colour count presets">
+                        {COLOR_COUNT_PRESETS.map((count) => (
+                          <button
+                            key={count}
+                            type="button"
+                            aria-label={`${count} colours`}
+                            aria-pressed={settings.color_count === count}
+                            onClick={() => updateSettings({ color_count: count })}
+                            className={`h-7 rounded-sm border text-micro vs-mono transition-colors ${
+                              settings.color_count === count
+                                ? 'border-accent bg-accent text-accent-ink'
+                                : 'border-border bg-canvas text-muted hover:text-ink'
+                            }`}
+                          >
+                            {count}
+                          </button>
+                        ))}
+                      </div>
+                    </Field>
+                    <Toggle
+                      label="Count transparency separately"
+                      checked={settings.count_transparency}
+                      onChange={(value) => updateSettings({ count_transparency: value })}
+                    />
+                    <p className="text-micro text-muted">Merges are measured in ΔE and reported in the certificate.</p>
+                  </>
+                )}
+                <Field label="Optimise before generation" hint={settings.optimize_preset}>
+                  <select
+                    aria-label="Optimisation preset"
+                    value={settings.optimize_preset}
+                    onChange={(event) => updateSettings({ optimize_preset: event.target.value as GenerationSettings['optimize_preset'] })}
+                    className="vs-input"
+                  >
+                    <option value="none">Keep model output</option>
+                    <option value="preserve">Preserve editability</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="minimize">Minimise size</option>
+                  </select>
+                </Field>
+                <Toggle
+                  label="Accessible SVG (title, description, role)"
+                  checked={settings.accessible}
+                  onChange={(value) => updateSettings({ accessible: value })}
+                />
+              </div>
+
               <Field label="Detail preservation">
                 <select
                   value={settings.detail_preservation ?? 'balanced'}

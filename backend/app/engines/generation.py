@@ -11,12 +11,14 @@ from app.config import settings
 from app.core.events import EventBroker
 from app.core.ids import new_id
 from app.db import repository as repo
+from app.engines.assurance import assure
 from app.engines.continuation import decide_continuation, safe_merge
 from app.engines.ingestion import IngestedImage
 from app.engines.preprocessing import preprocess_image
 from app.engines.providers.base import GenerationRequest
 from app.engines.providers.registry import create_provider
 from app.engines.prompting import build_prompts
+from app.engines.provenance import build_provenance
 from app.engines.scene import heuristic_plan, plan_to_text, provider_plan
 from app.engines.svg_security import sanitize_svg
 from app.engines.validation import validate_svg
@@ -371,7 +373,26 @@ async def run_generation(
     await _emit(broker, "validation.started", {"bytes": len(raw.encode("utf-8"))})
     validation = validate_svg(raw, repair=settings_model.auto_repair)
     final_svg = validation.sanitized_svg
+    certificate: dict[str, Any] | None = None
     if final_svg:
+        # Deterministic assurance: optimise, enforce the palette, add accessible
+        # semantics and provenance, then measure what is actually published.
+        outcome = assure(
+            final_svg,
+            settings_model,
+            reference_path=processed.path,
+            provenance=build_provenance(
+                generation_id=generation_id,
+                settings=settings_model.model_dump(mode="json"),
+                provider={"id": provider_record.get("id"), "type": provider_record.get("type"), "model_id": provider_record.get("model_id")},
+            ),
+            source_label=image_record["filename"],
+        )
+        final_svg = outcome.svg
+        certificate = outcome.certificate.model_dump(mode="json", by_alias=True)
+        for warning in outcome.warnings:
+            await _emit(broker, "validation.warning", {"code": "assurance", "message": warning})
+        await _emit(broker, "generation.metrics", {"certificate": certificate})
         await repo.add_revision(generation_id, "generated", final_svg)
     for issue in validation.issues:
         if issue.severity == "warning":
@@ -395,6 +416,7 @@ async def run_generation(
             "raw_output": raw,
             "svg": final_svg,
             "validation": validation.model_dump(mode="json"),
+            "certificate": certificate,
             "take_count": take,
             "error": None if final_status != "failed" else "Generated output did not validate",
         },
