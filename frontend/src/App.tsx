@@ -307,13 +307,13 @@ export default function App() {
       />
 
       <div className="flex min-h-0 flex-1">
-        <div className="hidden lg:flex">
+        <div className="hidden md:flex">
           <LeftSidebar onFile={(file) => void handleFile(file)} onVectorize={() => void startGeneration()} onStop={stopGeneration} onResume={resumeGeneration} />
         </div>
         {leftOpen && (
           <>
-            <button type="button" aria-label="Close input panel" className="vs-scrim fixed inset-0 z-30 lg:hidden" onClick={() => setLeftOpen(false)} />
-            <div className="fixed inset-y-12 left-0 z-40 flex lg:hidden">
+            <button type="button" aria-label="Close input panel" className="vs-scrim fixed inset-0 z-30 md:hidden" onClick={() => setLeftOpen(false)} />
+            <div className="fixed inset-y-12 left-0 z-40 flex md:hidden">
             <LeftSidebar onFile={(file) => { void handleFile(file); setLeftOpen(false); }} onVectorize={() => { void startGeneration(); setLeftOpen(false); }} onStop={stopGeneration} onResume={resumeGeneration} />
             </div>
           </>
@@ -321,7 +321,7 @@ export default function App() {
 
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-panel px-2" role="tablist" aria-label="Workspace view">
-            <IconButton label="Input panel" className="lg:hidden" onClick={() => setLeftOpen((value) => !value)}><Menu size={16} strokeWidth={1.75} /></IconButton>
+            <IconButton label="Input panel" className="md:hidden" onClick={() => setLeftOpen((value) => !value)}><Menu size={16} strokeWidth={1.75} /></IconButton>
             {TABS.map(([value, label, icon]) => (
               <button
                 key={value}

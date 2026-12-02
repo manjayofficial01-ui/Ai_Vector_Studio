@@ -230,7 +230,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                   <option value="preserve-alpha">Preserve alpha 1536²</option>
                 </select>
               </Field>
-              <div className="flex items-end gap-2">
+              <div className="flex flex-wrap items-end gap-2">
                 <Button icon={<PlugZap size={16} strokeWidth={1.75} />} onClick={() => void test()} disabled={testing}>
                   {testing ? 'Testing…' : 'Test connection'}
                 </Button>

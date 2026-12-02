@@ -136,7 +136,7 @@ export function EmptyState({ icon, title, body, action }: {
         {icon}
       </div>
       <div>
-        <h3 className="text-lead font-bold text-ink">{title}</h3>
+        <h3 className="text-h3 font-bold text-ink">{title}</h3>
         <p className="mx-auto mt-1 max-w-sm text-dense text-muted">{body}</p>
       </div>
       {action}

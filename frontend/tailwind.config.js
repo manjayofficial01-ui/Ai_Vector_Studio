@@ -22,9 +22,13 @@ export default {
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
       fontSize: {
+        // micro and caption share 12px intentionally: micro is metadata,
+        // caption is field and status copy. Keep the alias for role clarity.
         micro: ['12px', '1.45'],
         caption: ['12px', '1.45'],
         dense: ['14px', '1.45'],
+        // body and lead share 16px intentionally: body is prose, lead is
+        // emphasized UI copy. Do not use both in the same hierarchy tier.
         body: ['16px', '1.5'],
         lead: ['16px', '1.5'],
         h3: ['20px', '1.25'],

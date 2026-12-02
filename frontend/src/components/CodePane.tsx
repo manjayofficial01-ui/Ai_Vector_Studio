@@ -73,8 +73,14 @@ export function CodePane() {
         </IconButton>
         <div className="mx-1 h-4 w-px bg-border" />
         <span className="flex items-center gap-2 text-caption text-muted">
-          {valid ? <Check size={16} strokeWidth={1.75} className="text-success" /> : <AlertTriangle size={16} strokeWidth={1.75} className="text-warning" />}
-          {valid ? 'well-formed XML' : 'incomplete XML'}
+          {!source ? (
+            <Braces size={16} strokeWidth={1.75} className="text-muted" />
+          ) : valid ? (
+            <Check size={16} strokeWidth={1.75} className="text-success" />
+          ) : (
+            <AlertTriangle size={16} strokeWidth={1.75} className="text-warning" />
+          )}
+          {!source ? 'No document' : valid ? 'well-formed XML' : 'incomplete XML'}
         </span>
         {streaming && <span className="ml-auto text-micro text-warning">read-only while generating</span>}
         <span className="ml-auto text-micro text-muted vs-numeric">{source.length.toLocaleString()} chars</span>
