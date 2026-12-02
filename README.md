@@ -44,7 +44,7 @@ The current installer is unsigned, so Windows SmartScreen may show a warning. Ch
 SHA-256 for the 0.2.0 installer:
 
 ```text
-e01eee00b8951c8a4f3c6b0dda04ca81eeea2b421da96cfb38dcdf6180a45805
+73636f2da8ef35b0817d0a390eb9ce4ec03ae0e18de0ec95e4a966114569b0d2
 ```
 
 ### Run from source

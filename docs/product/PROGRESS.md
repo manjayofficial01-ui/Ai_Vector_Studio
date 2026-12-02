@@ -136,3 +136,15 @@ Obtain a clean 375px/320px device-toolbar capture and a screen-reader session. A
 
 ## Exact next step (current)
 Hand over the local installer and, when a clean Windows environment is available, perform an install-and-launch smoke test. Signing requires a certificate and explicit approval; no publish or deployment has been attempted.
+
+## Rebrand, MIT license and public release prep (2026-12-03, current session)
+
+- **Rebrand applied:** every user-visible surface now reads **Ai_Vector_Studio** — renderer brand (TopBar, StatusBar), About dialog, PDF export default filename, `index.html` title/description, Electron `app.setName` and native About dialog, backend app name/API title/provenance generator, `package.json` metadata, `docs/electron.md` and `.env.example`. Bundled backend binary renamed `ai-vector-studio-backend`.
+- **Author/license metadata:** `LICENSE` (MIT, Copyright (c) 2026 Manjay Dongol); About dialog lists author, country, license, website and copyright; Electron About dialog carries the same; installer `CompanyName` is `Manjay Dongol` and `LegalCopyright` is `Copyright © 2026 Manjay Dongol`.
+- **Single version source:** `backend/app/__init__.py` defines `__version__ = "0.2.0"`, consumed by the FastAPI app and `/health`. Observed payload: `{"status":"ok","service":"ai-vector-studio","version":"0.2.0"}`; OpenAPI title `Ai_Vector_Studio API` at `0.2.0`.
+- **Observed verification:** frontend **29 passed**, `tsc --noEmit` clean, production build successful (index 236.61 kB / 72.99 kB gzip; CodeMirror chunk 444.80 kB). Backend **59 passed**.
+- **Installer rebuilt:** `frontend/release-ai-0.2.0/Ai_Vector_Studio Setup 0.2.0.exe`, 132,110,521 bytes (126.0 MB), SHA-256 `73636f2da8ef35b0817d0a390eb9ce4ec03ae0e18de0ec95e4a966114569b0d2`, `NotSigned`. Metadata verified: ProductName `Ai_Vector_Studio`, ProductVersion/FileVersion `0.2.0`, CompanyName `Manjay Dongol`.
+- **Observed environment blocker:** packaged GUI launch is unverified. `Ai_Vector_Studio.exe` exits 0 without a window; a minimal Electron probe reproduces the same exit and reports `Node.js v20.18.0` / `MODULE_NOT_FOUND: 'electron'`, because the host sets `ELECTRON_RUN_AS_NODE=1`. The pre-rename build exits identically, so this is not a rebrand regression. Clean-machine install/launch, code signing and screen-reader output remain unverified.
+
+## Exact next step (current)
+Commit the rebrand, push `main` to `https://github.com/manjayofficial01-ui/Ai_Vector_Studio.git`, set the repository description and homepage, confirm GitHub detects the MIT license, and attach the installer to a release.

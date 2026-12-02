@@ -14,6 +14,7 @@ frontend/release/
 frontend/release-final/
 frontend/release-fixed/
 frontend/release-0.2.0/
+frontend/release-ai-0.2.0/
 backend/runtime/
 backend/uv.lock
 backend/runtime-test-data/

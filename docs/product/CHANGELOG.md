@@ -1,5 +1,30 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-03 — rebrand to Ai_Vector_Studio, MIT license, public release
+
+**Added**
+
+- `LICENSE` — MIT, Copyright (c) 2026 Manjay Dongol.
+- Author and license block in the in-app About dialog: author, country, license, website and copyright line.
+- Author, country, license and website in the Electron native About dialog.
+- `README.md` rewritten for public release: badges, hero and per-panel screenshots, full feature list, Windows installer steps with checksum, source install, Docker, configuration, desktop build, tech stack, verification status and author/license.
+- `__version__ = "0.2.0"` in `backend/app/__init__.py`, consumed by the FastAPI app and `/health` so the version has one source.
+
+**Changed**
+
+- Application renamed from the working title to **Ai_Vector_Studio** across the renderer, Electron shell, backend, package metadata, docs and `.env.example`.
+- `package.json`: name `ai-vector-studio`, author object, `license: MIT`, repository and homepage URLs, `productName`, `appId`, `copyright` and a 302-character description.
+- Bundled backend binary renamed `vector-studio-backend` → `ai-vector-studio-backend` in `package_backend.py` and `electron/main.cjs`.
+- `/health` now reports `{"status":"ok","service":"ai-vector-studio","version":"0.2.0"}`; the OpenAPI title reads `Ai_Vector_Studio API`.
+- PDF export default filename and the Electron user-data directory follow the new name.
+
+**Verified**
+
+- Frontend: 29 tests passing, `tsc --noEmit` clean, production build successful.
+- Backend: 59 tests passing; rebuilt executable answers `/health` and `/api/v1/providers`.
+- Installer `Ai_Vector_Studio Setup 0.2.0.exe` — 126.0 MB, SHA-256 `73636f2da8ef35b0817d0a390eb9ce4ec03ae0e18de0ec95e4a966114569b0d2`, metadata ProductName `Ai_Vector_Studio` / ProductVersion `0.2.0` / CompanyName `Manjay Dongol`, unsigned.
+- Packaged GUI launch remains **unverified**: the build host sets `ELECTRON_RUN_AS_NODE=1`, so Electron binaries execute as Node and exit without a window. The pre-rename build behaves identically.
+
 ## 2026-12-03 — 0.2.0 desktop build
 
 **Added**
