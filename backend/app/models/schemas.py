@@ -34,6 +34,7 @@ class ProviderBase(BaseModel):
     base_url: str | None = None
     model_id: str = ""
     api_key: str | None = Field(default=None, repr=False)
+    api_key_env: str | None = None
     timeout_seconds: float | None = None
     system_prompt: str | None = None
     preprocessing_profile: Literal["reference", "square", "preserve-alpha", "custom"] = "reference"
@@ -51,6 +52,7 @@ class ProviderUpdate(BaseModel):
     base_url: str | None = None
     model_id: str | None = None
     api_key: str | None = Field(default=None, repr=False)
+    api_key_env: str | None = None
     timeout_seconds: float | None = None
     system_prompt: str | None = None
     preprocessing_profile: Literal["reference", "square", "preserve-alpha", "custom"] | None = None
@@ -65,6 +67,7 @@ class ProviderOut(ORMModel):
     base_url: str | None
     model_id: str
     api_key_masked: str | None
+    api_key_env: str | None = None
     timeout_seconds: float | None
     system_prompt: str | None
     preprocessing_profile: str
@@ -86,6 +89,7 @@ class ProviderTestRequest(BaseModel):
     base_url: str | None = None
     model_id: str = ""
     api_key: str | None = Field(default=None, repr=False)
+    api_key_env: str | None = None
     timeout_seconds: float | None = None
     extra: dict[str, Any] = Field(default_factory=dict)
 

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS providers (
   base_url TEXT,
   model_id TEXT NOT NULL DEFAULT '',
   api_key TEXT,
+  api_key_env TEXT,
   timeout_seconds REAL,
   system_prompt TEXT,
   preprocessing_profile TEXT NOT NULL DEFAULT 'reference',
@@ -102,6 +103,12 @@ async def init_db() -> None:
     ensure_directories()
     async with aiosqlite.connect(settings.db_path) as db:
         await db.executescript(SCHEMA)
+        # Small forward migration for databases created before env-referenced
+        # credentials were introduced.
+        async with db.execute("PRAGMA table_info(providers)") as cur:
+            columns = {row[1] for row in await cur.fetchall()}
+        if "api_key_env" not in columns:
+            await db.execute("ALTER TABLE providers ADD COLUMN api_key_env TEXT")
         await db.commit()
 
 

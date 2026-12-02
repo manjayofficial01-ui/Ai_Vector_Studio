@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
+from app.core.events import Event, EventBroker
 from app.engines.continuation import decide_continuation, safe_merge
 from app.engines.exporting import build_export
 from app.engines.providers.base import validate_provider_url
@@ -49,6 +52,30 @@ def test_export_profiles() -> None:
         result = build_export(SVG, profile)
         assert "svg" in result["mime"]
         assert validate_svg(result["content"]).valid
+
+
+def test_event_wire_roundtrip() -> None:
+    event = Event(job_id="job-wire", seq=7, type="job.started", data={"take": 1})
+    restored = Event.from_wire(event.to_wire())
+    assert restored.job_id == event.job_id
+    assert restored.seq == event.seq
+    assert restored.type == event.type
+    assert restored.data == event.data
+
+
+def test_broker_replays_event_emitted_before_subscriber_reads() -> None:
+    broker = EventBroker("job-race")
+    broker.emit("job.started", {"generationId": "job-race"})
+
+    async def run() -> list[str]:
+        types: list[str] = []
+        async for event in broker.stream(0):
+            types.append(event.type)
+            if event.type == "job.started":
+                break
+        return types
+
+    assert asyncio.run(run()) == ["job.started"]
 
 
 def test_ssrf_guard_blocks_loopback_by_default() -> None:

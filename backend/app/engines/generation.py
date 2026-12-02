@@ -314,6 +314,11 @@ async def run_generation(
             break
         except Exception as exc:
             message = f"Provider generation failed: {exc}"
+            details = getattr(exc, "details", None)
+            if isinstance(details, dict):
+                reason = details.get("detail") or details.get("message")
+                if reason:
+                    message = f"{message}: {reason}"
             await repo.update_generation(
                 generation_id,
                 {

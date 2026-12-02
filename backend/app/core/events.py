@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -51,6 +52,17 @@ class Event:
             "data": self.data,
         }
 
+    @classmethod
+    def from_wire(cls, payload: dict[str, Any]) -> "Event":
+        """Read back the repository's wire-shaped event payload."""
+        return cls(
+            job_id=str(payload.get("jobId") or payload.get("job_id") or ""),
+            seq=int(payload.get("seq") or 0),
+            type=str(payload.get("type") or ""),
+            data=payload.get("data") or {},
+            ts=str(payload.get("ts") or utc_now()),
+        )
+
     def to_sse(self) -> str:
         return (
             f"id: {self.seq}\nevent: {self.type}\n"
@@ -68,10 +80,14 @@ class EventBroker:
     def __init__(self, job_id: str) -> None:
         self.job_id = job_id
         self.subscribers: list[asyncio.Queue[Event]] = []
+        # Short in-memory buffer closes the gap between replaying persisted
+        # events and subscribing to live fan-out.
+        self.history: deque[Event] = deque(maxlen=2000)
         self.seq = 0
         self.done = False
 
     def _broadcast(self, event: Event) -> None:
+        self.history.append(event)
         for queue in list(self.subscribers):
             queue.put_nowait(event)
 
@@ -95,8 +111,16 @@ class EventBroker:
             # History is replayed from persistence by the SSE endpoint.
             return
         queue: asyncio.Queue[Event] = asyncio.Queue()
+        # Subscribe before replaying the buffer so an event emitted in between
+        # is queued rather than lost.
         self.subscribers.append(queue)
+        last_yielded = after_seq
         try:
+            for event in list(self.history):
+                if event.type == "__end__" or event.seq <= after_seq:
+                    continue
+                last_yielded = max(last_yielded, event.seq)
+                yield event
             while True:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=15.0)
@@ -105,7 +129,8 @@ class EventBroker:
                     continue
                 if event.type == "__end__":
                     return
-                if event.seq > after_seq:
+                if event.seq > last_yielded:
+                    last_yielded = event.seq
                     yield event
         finally:
             if queue in self.subscribers:

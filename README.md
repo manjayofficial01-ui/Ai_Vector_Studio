@@ -60,7 +60,7 @@ See [docs/installation.md](docs/installation.md) for details and [docs/custom-mo
 3. Click **Vectorize**. The Preview tab renders real vector elements as they stream.
 4. Switch to **Code**, **Replay** and **Compare**; edit layers; export SVG.
 
-To use a real model, add an OpenAI-compatible or native provider with its base URL, model id and credential. Credentials stay server-side and are masked in every response.
+To use a real model, add an OpenAI-compatible or native provider with its base URL, model id and credential. Credentials stay server-side and are masked in every response. For xKiro, you can instead set `XKIRO_BASE_URL`, `XKIRO_API_KEY` and `XKIRO_MODEL_IDS` in `backend/.env`; valid chat models are seeded at startup with an environment reference rather than a stored secret.
 
 ## Documentation
 
@@ -75,4 +75,4 @@ To use a real model, add an OpenAI-compatible or native provider with its base U
 
 ## Honest status
 
-Mock generation, streaming, validation, editing, replay and export are implemented and tested. Real providers are implemented but **untested against any live endpoint** in this build — no credentials or endpoints were supplied. See [docs/limitations.md](docs/limitations.md) for the complete list of partial and untested features.
+Mock generation, streaming, validation, editing, replay and export are implemented and tested. The OpenAI-compatible adapter is now verified against live xKiro endpoints: three vision chat models produced validated SVG through real streamed inference. Electron GUI launch and Docker Compose runtime remain unverified in this environment. See [docs/limitations.md](docs/limitations.md) for the complete list of partial and untested features.

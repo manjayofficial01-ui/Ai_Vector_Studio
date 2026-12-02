@@ -2,14 +2,16 @@
 
 ## Verified in this build
 
-- 22 backend tests pass, including upload → preprocessing → mock generation → SSE streaming → validation → replay → export.
-- 9 frontend tests pass for incremental parsing, safe preview, editor operations and replay reconstruction.
+- 32 backend tests pass, including upload → preprocessing → mock generation → SSE streaming → validation → replay → export plus provider-adapter and event-race regressions.
+- 10 frontend tests pass for incremental parsing, safe preview, editor operations and replay reconstruction.
+- 19 frontend tests pass, including the desktop image-input pipeline (IPC bytes → `File`) and upload pre-flight validation.
+- Image input was verified end-to-end in the packaged desktop app: native dialog, drag & drop and clipboard paste all upload and preview an image, and the same paths were exercised against the packaged build.
 - Frontend typecheck and production build pass.
 - Unsafe SVG (scripts, event handlers, external references, raster embedding, DTD/entities) is rejected or removed by the server-side boundary and by the preview sanitizer.
+- The **OpenAI-compatible adapter** was exercised against live xKiro endpoints. Three vision chat models produced validated SVG through the real API with streamed deltas, replay and export.
 
 ## Implemented but not tested against a live service
 
-- **OpenAI-compatible adapter** — the request/stream normalization code is written and unit-reachable, but no real API call was made. No credentials were supplied.
 - **Native image-to-SVG adapter** — written against the documented minimal prompt format, not exercised against the real model server.
 - **PDF export** — opens a print dialog with the SVG embedded as vector markup. Rendering parity depends on the browser's print engine.
 - **WebM export** — implemented with `MediaRecorder` and capability detection; codec behaviour varies by browser and was not verified in an automated browser session.

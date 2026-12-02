@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -14,11 +15,16 @@ from app.api.v1 import router
 from app.config import settings
 from app.core.errors import AppError, app_error_handler
 from app.db.database import init_db
+from app.engines.providers.bootstrap import bootstrap_xkiro_providers
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await init_db()
+    try:
+        await bootstrap_xkiro_providers()
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Provider bootstrap failed: %s", exc)
     yield
 
 

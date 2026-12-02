@@ -20,6 +20,29 @@ The adapter sends a system prompt plus a user message with an `image_url` data U
 
 For a local vLLM server, set `ALLOW_LOCAL_PROVIDERS=true`. Example server flags derived from the reference project: `--max-model-len 32768 --limit-mm-per-prompt '{"image":1}' --no-enable-prefix-caching`.
 
+### xKiro server-side bootstrap
+
+To use xKiro without pasting a credential into the browser, put this in `backend/.env` (already gitignored):
+
+```dotenv
+XKIRO_BASE_URL=https://api.xkiro.com/v1/
+XKIRO_API_KEY=sk-...
+XKIRO_MODEL_IDS=qwen/qwen3.8-omni-flash:free,qwen/qwen3.8-max:free,sensenova/sensenova-6.8-flash-lite
+```
+
+On startup, Vector Studio fetches the live `/v1/models` catalog and seeds one provider per valid chat model. Provider rows store `api_key_env=XKIRO_API_KEY`, not the secret itself; `/api/v1/providers` returns only a masked value. The invalid `sensenova/sensenova-u1.5-lite` ID is deliberately skipped because the live API reports it as an image-generation model, not a chat model.
+
+Observed on 2026-12-02:
+
+| Model | Status |
+|---|---|
+| `qwen/qwen3.8-omni-flash:free` | Vision chat; verified end to end |
+| `qwen/qwen3.8-max:free` | Vision chat; verified end to end |
+| `sensenova/sensenova-6.8-flash-lite` | Vision chat; verified end to end, can return transient capacity errors |
+| `sensenova/sensenova-u1.5-lite` | Image-generation model; rejected by chat completions |
+
+The xKiro adapter sets `stream_options.include_usage=true`, disables reasoning for the seeded Qwen models (`off`) and SenseNova (`none`), and raises visible errors if xKiro sends a mid-stream error frame. **Test connection** now performs a real model probe, so an invalid model or bad key fails before generation starts.
+
 ### Native image-to-SVG endpoint
 
 Use this for specialized models that expect the minimal prompt `<image> SVG:` rather than instruction-following text.
@@ -93,7 +116,7 @@ Register it in `REGISTRY` in `providers/registry.py` and add the type to `Provid
 
 ## 4. Security rules
 
-- Never send an API key through the browser after saving it. The write request is the only transmission; reads return a masked value.
+- Never send an API key through the browser after saving it. The write request is the only transmission; reads return a masked value. Server-seeded providers can use `api_key_env` so the raw secret stays in `.env` and never enters SQLite.
 - Provider URLs are validated for scheme, embedded credentials and private/loopback addresses. Remote hosts must use HTTPS.
 - Set `ALLOW_LOCAL_PROVIDERS=true` only on a trusted self-hosted network.
 - Model output is untrusted data. It is sanitized before preview and again before final validation/export.

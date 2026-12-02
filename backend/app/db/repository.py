@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 from app.config import mask_secret
@@ -23,13 +24,16 @@ def _json(value: str | None, default: Any) -> Any:
 
 
 def _provider_out(row: Any) -> ProviderOut:
+    api_key_env = row["api_key_env"] if "api_key_env" in row.keys() else None
+    secret = row["api_key"] or (os.getenv(str(api_key_env)) if api_key_env else None)
     return ProviderOut(
         id=row["id"],
         name=row["name"],
         type=row["type"],
         base_url=row["base_url"],
         model_id=row["model_id"],
-        api_key_masked=mask_secret(row["api_key"]),
+        api_key_masked=mask_secret(secret),
+        api_key_env=api_key_env,
         timeout_seconds=row["timeout_seconds"],
         system_prompt=row["system_prompt"],
         preprocessing_profile=row["preprocessing_profile"],
@@ -65,9 +69,9 @@ async def create_provider(data: dict[str, Any]) -> ProviderOut:
     async with connection() as db:
         await db.execute(
             """INSERT INTO providers
-               (id,name,type,base_url,model_id,api_key,timeout_seconds,system_prompt,
+               (id,name,type,base_url,model_id,api_key,api_key_env,timeout_seconds,system_prompt,
                 preprocessing_profile,capabilities,extra,created_at,updated_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 provider_id,
                 data["name"],
@@ -75,6 +79,7 @@ async def create_provider(data: dict[str, Any]) -> ProviderOut:
                 data.get("base_url"),
                 data.get("model_id", ""),
                 data.get("api_key"),
+                data.get("api_key_env"),
                 data.get("timeout_seconds"),
                 data.get("system_prompt"),
                 data.get("preprocessing_profile", "reference"),
@@ -97,7 +102,7 @@ async def update_provider(provider_id: str, changes: dict[str, Any]) -> Provider
     merged = {**existing, **changes}
     async with connection() as db:
         await db.execute(
-            """UPDATE providers SET name=?,type=?,base_url=?,model_id=?,api_key=?,
+            """UPDATE providers SET name=?,type=?,base_url=?,model_id=?,api_key=?,api_key_env=?,
                timeout_seconds=?,system_prompt=?,preprocessing_profile=?,capabilities=?,
                extra=?,updated_at=? WHERE id=?""",
             (
@@ -106,6 +111,7 @@ async def update_provider(provider_id: str, changes: dict[str, Any]) -> Provider
                 merged.get("base_url"),
                 merged.get("model_id", ""),
                 merged.get("api_key"),
+                merged.get("api_key_env"),
                 merged.get("timeout_seconds"),
                 merged.get("system_prompt"),
                 merged.get("preprocessing_profile", "reference"),

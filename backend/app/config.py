@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     provider_max_response_bytes: int = 32 * 1024 * 1024
     allow_local_providers: bool = False
 
+    # Optional server-side provider bootstrap. The credential is read from the
+    # environment and referenced by providers; it is never sent to the browser.
+    xkiro_base_url: str | None = None
+    xkiro_api_key: str | None = Field(default=None, repr=False)
+    xkiro_model_ids: str = ""
+
     max_generation_takes: int = 6
     max_generation_seconds: int = 900
     preview_interval_ms: int = 150
@@ -47,6 +53,10 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.resolved(self.database_path)
+
+    @property
+    def xkiro_models(self) -> list[str]:
+        return [item.strip() for item in self.xkiro_model_ids.split(",") if item.strip()]
 
 
 settings = Settings()

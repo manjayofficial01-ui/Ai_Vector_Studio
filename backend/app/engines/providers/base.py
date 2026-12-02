@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -45,11 +46,14 @@ class BaseProvider(ABC):
         self.model_id = config.get("model_id", "")
         self.base_url = config.get("base_url")
         self.api_key = config.get("api_key")
+        self.api_key_env = config.get("api_key_env")
         self.timeout = float(config.get("timeout_seconds") or settings.provider_timeout_seconds)
         self.extra = config.get("extra") or {}
 
     def capabilities(self) -> Capabilities:
         declared = self.config.get("capabilities") or {}
+        if hasattr(declared, "model_dump"):
+            declared = declared.model_dump()
         return Capabilities(**{**self.default_capabilities().model_dump(), **declared})
 
     @abstractmethod
@@ -68,10 +72,19 @@ class BaseProvider(ABC):
     def validate_url(self) -> str:
         return validate_provider_url(self.base_url, settings.allow_local_providers)
 
+    def resolved_api_key(self) -> str | None:
+        """Resolve a server-side environment reference without exposing it."""
+        if self.api_key:
+            return self.api_key
+        if self.api_key_env:
+            return os.getenv(str(self.api_key_env)) or None
+        return None
+
     def auth_headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
+        key = self.resolved_api_key()
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
         return headers
 
 

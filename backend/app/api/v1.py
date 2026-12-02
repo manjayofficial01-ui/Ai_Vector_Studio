@@ -284,7 +284,7 @@ async def generation_events(
         last_sent = after_seq
         for item in stored:
             last_sent = max(last_sent, item["seq"])
-            yield Event(**item).to_sse()
+            yield Event.from_wire(item).to_sse()
         if has_broker(generation_id):
             broker = get_broker(generation_id)
             async for event in broker.stream(last_sent):
