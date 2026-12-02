@@ -56,8 +56,14 @@ A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 
 
 **Observed after the fix:** light primary CTA text improved from 2.47:1 to 5.64:1, dark primary CTA text from 11.08:1 to 7.81:1, light warning text from 3.65:1 to 4.66:1, light control border from 1.43:1 to 3.71:1 and dark control border from 1.23:1 to 3.29:1. All exceed their 4.5:1 text or 3:1 non-text thresholds. Frontend 26/26 tests, lint and production build remained clean; backend 59/59 tests remained clean.
 
+### Live browser render check
+
+**Observed:** the app was run locally and rendered in real Chrome at 1536, 1280, 1024, 768 and 500 CSS px. Captures are in `docs/product/live-test/`. The 1024px render exposed a brand wrap and the 768/500px renders exposed a missing Settings entry; both were fixed and re-captured. After the fixes no page-level horizontal overflow or clipped primary control was visible at the tested widths, and the status bar's horizontal scroll was confined to the status bar.
+
+**Derived:** the live pass closes the rendered-layout checks down to 500px. It does not certify 375px or 320px, because Chrome's minimum window width and the unavailable browser extension prevented a clean device-toolbar capture in this host.
+
 ## Still unknown
 
 - Model-level colour fidelity after enforcement for real providers. **Observed 2026-12-02:** a live generation with `qwen/qwen3.8-omni-flash:free` was rejected with HTTP 429 `free_token_quota_exceeded` before producing output, so no real-provider certificate exists. Only the deterministic mock provider was exercised over live HTTP. Switching to a paid model would require explicit approval and was not done.
 - Whether users prefer `max` or `exact` as the default once the control is exposed; the product keeps `unlimited` as the compatibility-preserving default.
-- UI rendering at 320/375/768/1024/1280/1536px, optical icon centering, screen-reader output, measured 60-30-10 area distribution and a visual diff of light/dark button states. The UI re-audit score is code/token-derived, not a rendered-capture certification.
+- Exact UI rendering at 375px and 320px CSS width, optical icon centering, screen-reader output, measured 60-30-10 area distribution and a visual diff of light/dark button states. Real renders were observed at 500/768/1024/1280/1536px; the UI re-audit score remains token-derived rather than a full rendered-capture certification.

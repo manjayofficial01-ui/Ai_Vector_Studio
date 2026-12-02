@@ -331,3 +331,19 @@ All 26 findings were applied. **Score: 85/100 (up from 53).** Open P0: **0**. Op
 ### Still `UNVERIFIED`
 
 Rendering at 320/375/768/1024/1280/1536px, optical icon centering, screen-reader output, measured 60-30-10 area distribution, and a visual diff of light/dark button states. These require a real viewport or assistive technology; they are not claimed as passing.
+
+## 9. Live browser verification (2026-12-02)
+
+Ran the app locally (`uvicorn` on port 8000, Vite on port 5173) and inspected real Chrome renders at **1536, 1280, 1024, 768 and 500 CSS px**. Curated captures are in `docs/product/live-test/`.
+
+| Viewport | Observed |
+|---|---|
+| 1536px | Full shell with left sidebar; no page-level horizontal overflow. |
+| 1280px | Top bar, tab strip and empty state render cleanly; no clipping. |
+| 1024px | **Defect found:** “Vector Studio” wrapped to two lines. Fixed with `whitespace-nowrap`; `1024-fixed.png` confirms one line. |
+| 768px | Tab labels collapse to icons and the left sidebar becomes a drawer; no primary-control clipping. Settings was hidden below `md`, making provider setup unreachable. |
+| 500px | Smallest clean render obtainable. After the fix, Settings is visible and the theme toggle is hidden below `sm`; `500-fixed.png` confirms the top bar remains usable. |
+
+Two live-found defects — the 1024px brand wrap and the missing narrow-width Settings entry — were fixed in addition to the original 26 findings. The status bar uses its own horizontal scroll at narrow widths by design; the page itself does not overflow. The re-audit score remains **85/100** with zero open P0 or P1.
+
+**Still `UNVERIFIED` after the live pass:** exact 375px and 320px CSS renders; Chrome's minimum window width and the unavailable browser extension prevented a clean device-toolbar capture in this host, so the smallest clean observation is 500px. Screen-reader output, optical icon centering, measured 60-30-10 distribution, light/dark visual diff, real-provider generation, desktop GUI launch and Docker Compose also remain unverified.
