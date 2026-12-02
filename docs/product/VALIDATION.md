@@ -62,6 +62,12 @@ A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 
 
 **Derived:** the live pass closes the rendered-layout checks down to 500px. It does not certify 375px or 320px, because Chrome's minimum window width and the unavailable browser extension prevented a clean device-toolbar capture in this host.
 
+### Graphic-design audit implementation
+
+**Observed:** all five audit findings were implemented and re-rendered. The Settings dialog now wraps its action row so “Add provider” is fully visible; the left sidebar and Vectorize action appear at 1280 CSS width; the empty Code pane shows “No document” instead of an XML warning; `EmptyState` titles use `text-h3`; duplicate type aliases are documented by role. Three regression tests lock the title tier, neutral code state and wrapped action row.
+
+**Verified:** frontend **29 passed**, lint clean, production build clean. Audit score improved from 79/100 to **86/100** with 88% coverage; no open P0 or P1 from that audit.
+
 ## Still unknown
 
 - Model-level colour fidelity after enforcement for real providers. **Observed 2026-12-02:** a live generation with `qwen/qwen3.8-omni-flash:free` was rejected with HTTP 429 `free_token_quota_exceeded` before producing output, so no real-provider certificate exists. Only the deterministic mock provider was exercised over live HTTP. Switching to a paid model would require explicit approval and was not done.

@@ -98,7 +98,7 @@ Wait for the free-model quota to reset (or get explicit approval to use a paid e
 
 - **User decision:** apply all 26 findings from `docs/product/UI-UX-AUDIT.md` (4 P0, 11 P1, 7 P2, 4 P3), not just P0/P1.
 - **Outcome (derived):** re-audit score **85/100**, up from 53/100; open P0 **0**, open P1 **0**. Full before/after scorecard, measured OKLCH→WCAG contrast table and remaining `UNVERIFIED` items are in the audit document.
-- **Committed work:** `0e00e49` (tokens/typography/favicon), `1535339` (dialog focus and shell semantics), `90a32b3` (control states and top-bar responsiveness), `593aa0c` (pane density, icons and numeric typography), `2dea490` (audit record), `1388f32` (state records), `36f10a8` (live-found narrow-width fixes). Branch `modernize/2026-12-02` remains clean.
+- **Committed work:** `0e00e49` (tokens/typography/favicon), `1535339` (dialog focus and shell semantics), `90a32b3` (control states and top-bar responsiveness), `593aa0c` (pane density, icons and numeric typography), `2dea490` (audit record), `1388f32` (state records), `36f10a8` (live-found narrow-width fixes), `0ba9cbc` (design-audit fixes). Branch `modernize/2026-12-02` remains clean.
 - **Observed verification on the final committed tree:** frontend **26 passed**, lint clean, production build successful (index 235.59 kB / 72.73 kB gzip; CodeMirror lazy chunk 444.72 kB). Backend **59 passed** using the project uv environment with an explicit config and test path; the default shell Python had no `pytest`, and the generated `uv.lock` from the check was removed so it is not an unrequested source change.
 - **Still unverified:** rendered viewports at 320/375/768/1024/1280/1536px, optical icon centering, screen-reader output, measured 60-30-10 distribution, visual diff of light/dark button states, real-provider generation, desktop GUI launch and Docker Compose.
 
@@ -107,10 +107,21 @@ Render the UI at the six recorded viewports with a screen reader available to cl
 
 ## Live browser verification (2026-12-02, current session)
 
-- **Observed:** started `uvicorn` on 8000 and Vite on 5173, opened the app in real Chrome, and captured renders at 1536, 1280, 1024, 768 and 500 CSS px. Curated screenshots are in `docs/product/live-test/`.
+- **Observed:** started `uvicorn` on 8000 and Vite on 5173, opened the app in real Chrome, and captured renders at browser window widths of 1536, 1280, 1024, 768 and 500 px (the CSS viewport was not separately measured). Curated screenshots are in `docs/product/live-test/`.
 - **Live-found defects:** the “Vector Studio” brand wrapped at 1024px, and the Settings entry disappeared below `md`, making provider setup unreachable on narrow screens. Fixed with `whitespace-nowrap` on the brand and by keeping Settings visible while hiding the theme toggle below `sm`. Re-capture confirmed one-line brand at 1024px and a visible Settings control at 500px.
 - **Observed after fixes:** no page-level horizontal overflow or clipped primary controls at the tested widths; the status bar scrolls horizontally by design. Frontend 26/26 tests, lint and production build remained clean (index 235.61 kB / 72.73 kB gzip; CodeMirror chunk 444.72 kB).
 - **Still unverified:** exact 375px and 320px CSS renders (browser extension unavailable and Chrome imposes a minimum window width), screen-reader output, light/dark visual diff, 60-30-10 distribution, real-provider generation, desktop GUI launch and Docker Compose.
 
-## Exact next step (current)
+## Exact next step (before design-audit implementation)
 Obtain a clean 375px/320px device-toolbar capture and a screen-reader session to close the last audit gaps. All code fixes, including the two live-found narrow-viewport defects, are applied; the remaining blockers are environmental (browser extension, quota, GUI and Docker daemon).
+
+## Graphic-design audit implementation (2026-12-02, current session)
+
+- **Implemented all five findings:** wrapping Settings action row; sidebar/hamburger breakpoint `lg` → `md`; neutral “No document” state in the Code pane; `text-h3` empty-state titles; documented duplicate type aliases.
+- **Observed verification:** re-rendered the fixed Settings dialog, 1280 CSS-width shell and Code pane in Chrome. Full “Add provider” label visible, Vectorize action visible at 1280 CSS width, empty-state title visibly larger, and no XML warning on an empty buffer. Captures: `1280-settings-after-audit.png`, `1280-css-after-audit.png`, `1280-code-after-audit.png`.
+- **Automated verification:** frontend **29 passed** (three new regression tests), lint clean, production build successful (index 235.62 kB / 72.74 kB gzip; CodeMirror chunk 444.80 kB).
+- **Derived score:** graphic-design audit 79/100 → **86/100**, coverage 88%, no open P0 or P1 from that audit.
+- **Still unverified:** exact 375px/320px CSS renders, screen-reader output, light/dark visual diff, 60-30-10 distribution, real-provider generation, desktop GUI launch and Docker Compose.
+
+## Exact next step (current)
+Obtain a clean 375px/320px device-toolbar capture and a screen-reader session. All audit-driven code changes are applied and verified in the rendered states available here; the remaining blockers are environmental (browser extension, quota, GUI and Docker daemon).

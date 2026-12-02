@@ -347,3 +347,17 @@ Ran the app locally (`uvicorn` on port 8000, Vite on port 5173) and inspected re
 Two live-found defects — the 1024px brand wrap and the missing narrow-width Settings entry — were fixed in addition to the original 26 findings. The status bar uses its own horizontal scroll at narrow widths by design; the page itself does not overflow. The re-audit score remains **85/100** with zero open P0 or P1.
 
 **Still `UNVERIFIED` after the live pass:** exact 375px and 320px CSS renders; Chrome's minimum window width and the unavailable browser extension prevented a clean device-toolbar capture in this host, so the smallest clean observation is 500px. Screen-reader output, optical icon centering, measured 60-30-10 distribution, light/dark visual diff, real-provider generation, desktop GUI launch and Docker Compose also remain unverified.
+
+## 10. Authorized design-audit fixes (2026-12-02)
+
+All five graphic-design audit findings were implemented and re-rendered:
+
+| Finding | Fix | Acceptance evidence |
+|---|---|---|
+| GD-01 Settings CTA clipped | Settings action row now uses `flex-wrap`; Add provider wraps to its own line when needed. | `1280-settings-after-audit.png` shows the full label. |
+| GD-02 Primary action hidden | Left sidebar breakpoint moved from `lg` to `md`; the drawer/hamburger uses `md:hidden`. | `1280-css-after-audit.png` shows the sidebar and Vectorize action at 1280 CSS width. |
+| GD-03 Empty Code pane warning | Empty source now shows a neutral Braces icon and “No document”. | `1280-code-after-audit.png`; regression test in `designAudit.test.tsx`. |
+| GD-04 Flat empty-state hierarchy | `EmptyState` title moved from `text-lead` (16px) to `text-h3` (20px). | Re-render shows the larger title; regression test asserts the class. |
+| GD-05 Duplicate type aliases | `micro`/`caption` and `body`/`lead` aliases are documented as distinct roles. | `tailwind.config.js` comments; no rendering change. |
+
+**Updated score:** 79/100 → **86/100** (coverage 88%). Open P0: **0**. Open P1 from this audit: **0**. Frontend tests rose from 26 to **29**; lint and production build remained clean. Exact 320/375px, screen-reader, real-provider, GUI and Docker checks remain `UNVERIFIED`.
