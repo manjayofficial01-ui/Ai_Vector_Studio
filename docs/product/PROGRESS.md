@@ -172,3 +172,15 @@ Commit and push the clean captures, then confirm the README renders them on GitH
 
 ## Exact next step (current)
 Rebuild the bundled backend and installer so the shipped app contains discovery, replace the release asset, and push.
+
+## MCP server for local IDEs (2026-12-03, current session)
+
+- **Feature (observed):** `app/mcp/server.py` implements MCP stdio (line-delimited JSON-RPC 2.0) with `initialize` / version negotiation, `notifications/initialized`, `ping`, `tools/list` and `tools/call`. Six tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. No new runtime dependency; the server calls the same local FastAPI backend as the GUI.
+- **Cold start:** with no `VECTOR_STUDIO_URL`, the server spawns the backend on a free port and terminates it on disconnect. Source mode launches `uvicorn`; frozen mode launches the bundled `ai-vector-studio-backend.exe` found next to its own executable.
+- **Packaging:** second PyInstaller target produces `backend/runtime/ai-vector-studio-mcp.exe` (11.2 MB). `frontend/package.json` now excludes `runtime/build-mcp/**` from installer resources. `pyproject.toml` gained a `ai-vector-studio-mcp` console script and its package name was corrected to `ai-vector-studio-backend`.
+- **Verified:** backend **81 passed** (11 new MCP tests), frontend **33 passed**, typecheck clean. Live stdio handshake returned the expected serverInfo and six tools; `list_providers` returned both mock providers; a malformed JSON line produced a parse error without killing the session. Cold-start autostart verified from both source and the frozen executable.
+- **Docs:** `docs/mcp.md` (tool table, per-IDE config snippets, env options, example prompt, verification and limits) plus README feature bullet and MCP install section.
+- **Still unverified:** frozen MCP exe launched from an actually installed copy on a clean machine, third-party IDE config schema variations, screen-reader output, desktop GUI launch and Docker Compose.
+
+## Exact next step (current)
+Rebuild the installer with both binaries, replace the release asset and checksum, and push.

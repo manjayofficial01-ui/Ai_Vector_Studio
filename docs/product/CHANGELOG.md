@@ -1,5 +1,30 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-03 — MCP server for local IDEs
+
+**Added**
+
+- `app/mcp/server.py` — a dependency-free MCP stdio server (newline-delimited JSON-RPC 2.0) exposing six tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. It talks to the same local FastAPI backend as the GUI, so projects, providers and generations are shared.
+- `backend/mcp_server.py` launcher plus a `ai-vector-studio-mcp` console script in `pyproject.toml`.
+- `backend/mcp_entry.py` and a second PyInstaller target, producing `runtime/ai-vector-studio-mcp.exe` (11.2 MB), so Windows installer users can connect an IDE without installing Python.
+- Autostart: if the app is not running, the server starts the backend on a free loopback port and stops it on disconnect. Source mode spawns `uvicorn`; frozen mode spawns the bundled `ai-vector-studio-backend.exe`. `VECTOR_STUDIO_URL` and `VECTOR_STUDIO_AUTOSTART` override this.
+- `docs/mcp.md` — tool reference, config snippets for Claude Desktop / Cursor / VS Code / Windsurf / WorkBuddy, environment options and an example prompt. README gained a MCP feature bullet, install section and verification counts.
+
+**Changed**
+
+- `backend/pyproject.toml` package name corrected to `ai-vector-studio-backend`.
+- `frontend/package.json` excludes `runtime/build-mcp/**` from the installer's extra resources.
+- Tool-level failures return MCP `isError` content rather than JSON-RPC transport errors; credentials are never returned and upstream error text remains scrubbed.
+
+**Verified**
+
+- Backend 70 → **81 tests** (11 MCP protocol/tool tests), frontend **33**, typecheck clean.
+- Live stdio probe: `initialize` → `2024-11-05` / `ai-vector-studio 0.2.0`, `tools/list` → 6 tools, `list_providers` returned both mock providers.
+- Cold-start probe with no `VECTOR_STUDIO_URL`: server spawned a backend, waited for `/health`, served the tool, terminated the child.
+- Frozen `ai-vector-studio-mcp.exe` verified over stdio both against a running backend and with autostart spawning the bundled backend.
+
+**Unverified:** launching the frozen MCP exe from an installed copy on a clean machine; exact config schemas of third-party IDE clients.
+
 ## 2026-12-03 — automatic model discovery
 
 **Added**

@@ -30,7 +30,7 @@
   "build": {
     "appId": "com.manjayofficial01.ai-vector-studio",
     "productName": "Ai_Vector_Studio",
-    "copyright": "Copyright © 2026 Manjay Dongol",
+    "copyright": "Copyright \u00a9 2026 Manjay Dongol",
     "asar": true,
     "directories": {
       "output": "release",
@@ -53,6 +53,7 @@
           "!**/data/**",
           "!**/.pytest_cache/**",
           "!**/runtime/build/**",
+          "!**/runtime/build-mcp/**",
           "!**/runtime/dist/**",
           "!**/runtime/*.spec"
         ]

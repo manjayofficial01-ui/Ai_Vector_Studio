@@ -31,12 +31,13 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 - **Desktop app** — Electron shell with sandboxed preload, native file dialogs, persistent window state, offline font bundle and bundled FastAPI backend.
 - **Local persistence** — SQLite projects, images, generations, events, revisions and checkpoints. API keys stay server-side.
 - **Accessible UI** — keyboard focus management, tab semantics, visible focus rings, measured WCAG AA contrast, light/dark themes and reduced-motion support.
+- **MCP server** — drive the whole workspace from Claude Desktop, Cursor, VS Code, Windsurf or any MCP-capable IDE over stdio: list providers, discover models, vectorise an image, inspect a generation and export SVG. See [docs/mcp.md](docs/mcp.md).
 
 ## Installation
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.2.0.exe` (126.2 MB) from the [v0.2.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.2.0).
+1. Download `Ai_Vector_Studio.Setup.0.2.0.exe` (136.8 MB) from the [v0.2.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.2.0).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
@@ -45,7 +46,7 @@ The current installer is unsigned, so Windows SmartScreen may show a warning. Ch
 SHA-256 for the 0.2.0 installer:
 
 ```text
-5054e755a54cb995c9b1b6f2125099f1786506bcf7c66627ba98543163e4cab9
+002fd2f1405223a5187bb73e478d49b683125325ee5d98ae0498d58e87386290
 ```
 
 ### Run from source
@@ -90,6 +91,37 @@ Open `http://localhost:5173`.
 
 Mock mode is deterministic and is not AI. Real inference requires a configured provider; no model weights are bundled.
 
+## Use from your IDE (MCP)
+
+Ai_Vector_Studio ships an MCP stdio server, so an AI assistant inside your editor can vectorise images and export SVG without opening the desktop app. The server starts the backend automatically on a free local port if the app is not already running.
+
+**From a source checkout** (after `pip install -e .` in `backend/`):
+
+```json
+{
+  "mcpServers": {
+    "ai-vector-studio": {
+      "command": "C:/path/to/Ai_Vector_Studio/backend/.venv/Scripts/python.exe",
+      "args": ["C:/path/to/Ai_Vector_Studio/backend/mcp_server.py"]
+    }
+  }
+}
+```
+
+**From the Windows installer** (no Python required):
+
+```json
+{
+  "mcpServers": {
+    "ai-vector-studio": {
+      "command": "C:\\Program Files\\Ai_Vector_Studio\\resources\\backend\\runtime\\ai-vector-studio-mcp.exe"
+    }
+  }
+}
+```
+
+Tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. Config locations, environment options and an example prompt are in [docs/mcp.md](docs/mcp.md).
+
 ## Configuration
 
 Provider credentials stay in the backend database and are never exposed to the renderer. For xKiro-compatible endpoints, set the server-side environment variables:
@@ -130,7 +162,7 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 
 ## Verification status
 
-- Backend: **70 tests passing**.
+- Backend: **81 tests passing**.
 - Frontend: **33 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
 - Windows NSIS installer 0.2.0 built; the bundled backend answers `/health` and `/api/v1/providers`; installer metadata, checksum and signature status verified.

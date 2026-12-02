@@ -1,7 +1,7 @@
 [project]
-name = "vector-studio-backend"
+name = "ai-vector-studio-backend"
 version = "0.2.0"
-description = "Model-agnostic AI image-to-vector reconstruction backend"
+description = "Ai_Vector_Studio backend: model-agnostic AI image-to-vector reconstruction"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi==0.115.6",
@@ -15,6 +15,9 @@ dependencies = [
   "aiosqlite==0.20.0",
   "numpy==2.2.1",
 ]
+
+[project.scripts]
+ai-vector-studio-mcp = "app.mcp.server:main"
 
 [project.optional-dependencies]
 test = [
