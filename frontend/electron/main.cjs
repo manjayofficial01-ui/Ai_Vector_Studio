@@ -11,6 +11,18 @@ const DEV_URL = process.env.VECTOR_STUDIO_DEV_URL || 'http://127.0.0.1:5173';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BACKEND_LOG_LIMIT = 200;
 
+// MIME types the backend ingests, keyed by file extension. The backend still
+// validates by magic bytes; this only labels the file for the browser.
+const IMAGE_MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+};
+
 let backendProcess = null;
 let backendUrl = '';
 let mainWindow = null;
@@ -294,11 +306,13 @@ function registerIpc() {
     const filePath = result.filePaths[0];
     const data = await fsp.readFile(filePath);
     const extension = path.extname(filePath).slice(1).toLowerCase();
-    const mime = extension === 'jpg' ? 'image/jpeg' : `image/${extension}`;
+    // The bytes travel as a typed array over IPC. A data: URL would have to be
+    // re-read with fetch() in the renderer, which the desktop CSP blocks.
     return {
       name: path.basename(filePath),
       size: data.length,
-      dataUrl: `data:${mime};base64,${data.toString('base64')}`,
+      mime: IMAGE_MIME[extension] ?? 'application/octet-stream',
+      bytes: new Uint8Array(data),
     };
   });
 

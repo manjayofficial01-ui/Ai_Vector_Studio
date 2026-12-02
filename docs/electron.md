@@ -33,7 +33,8 @@ If you already run the backend yourself, `npm run electron:start` is enough once
 
 ## Native integrations
 
-- **Open image** — File → Open Image… or the left sidebar button uses a native dialog. The file is read in the main process and passed to the renderer as a data URL, then goes through the normal upload API.
+- **Open image** — File → Open Image… or the left sidebar button uses a native dialog. The file is read in the main process and its bytes travel to the renderer over IPC as a typed array, then go through the normal upload API.
+  The bytes are deliberately *not* sent as a `data:` URL: the desktop CSP restricts `connect-src` to local origins, so re-reading a `data:` URL with `fetch()` is refused by Chromium and the selection silently does nothing.
 - **Save exports** — all blob/text downloads use a native Save dialog in Electron. Browser downloads remain unchanged.
 - **Menu** — New Project (Ctrl/Cmd+N), Open Image (Ctrl/Cmd+O), Vectorize (Ctrl/Cmd+Enter), Stop (Ctrl/Cmd+.).
 - **Window state** — size, position and maximized state persist in `window-state.json` under the OS user-data directory.
@@ -73,6 +74,18 @@ Projects, images and SQLite live under `<user data>/data/`. API keys remain in t
 - `npm run electron:pack` produced `frontend/release/win-unpacked/Vector Studio.exe` with `resources/app.asar`, `resources/backend` and `resources/frontend-dist`. A repack with the bundled backend used a fresh output directory (`frontend/release-final/win-unpacked`) because the first output's `app.asar` was held by another process in this environment.
 - `package_backend.py` produced `backend/runtime/vector-studio-backend.exe`; launched standalone with `--host/--port`, it answered `/health`, served the packaged SPA at `/` and served `/api/v1/providers`.
 - Renderer typecheck, 10 frontend tests and the Vite production build pass after the Electron integration.
+
+## Image input
+
+Three ways to supply a source image, all sharing one upload path:
+
+| Path | Desktop | Browser |
+| --- | --- | --- |
+| Native file dialog | File → Open Image… or the sidebar button | "Browse files" button |
+| Drag & drop | onto the drop zone | onto the drop zone |
+| Clipboard paste | Ctrl+V | Ctrl+V |
+
+A selection is validated before upload (non-empty, supported image type, size limit read from `GET /api/v1/config/public`) and every failure is reported in the notification area — a rejected file never fails silently.
 
 ## Known limits
 

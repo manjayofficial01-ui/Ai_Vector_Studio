@@ -1,7 +1,11 @@
 export interface DesktopImagePayload {
   name: string;
   size: number;
-  dataUrl: string;
+  mime: string;
+  /** Raw file bytes transferred over IPC. */
+  bytes: Uint8Array;
+  /** Legacy base64 payload; only used when `bytes` is missing. */
+  dataUrl?: string;
 }
 
 export interface DesktopInfo {

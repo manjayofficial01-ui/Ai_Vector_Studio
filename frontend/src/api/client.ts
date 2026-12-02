@@ -5,6 +5,7 @@ import type {
   ImageRecord,
   Project,
   Provider,
+  PublicConfig,
   SceneTree,
   TransformMetadata,
   ValidationResult,
@@ -48,7 +49,7 @@ const json = (method: string) => (body?: unknown): RequestInit => ({
 });
 
 export const api = {
-  publicConfig: () => request<Record<string, unknown>>('/config/public'),
+  publicConfig: () => request<PublicConfig>('/config/public'),
   providerTypes: () => request<string[]>('/provider-types'),
 
   listProviders: () => request<Provider[]>('/providers'),

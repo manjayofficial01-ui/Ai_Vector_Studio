@@ -157,3 +157,11 @@ export interface Notification {
   kind: 'info' | 'success' | 'warning' | 'error';
   message: string;
 }
+
+export interface PublicConfig {
+  maxUploadBytes: number;
+  maxPixels: number;
+  previewIntervalMs: number;
+  maxTakes: number;
+  providerTypes: string[];
+}

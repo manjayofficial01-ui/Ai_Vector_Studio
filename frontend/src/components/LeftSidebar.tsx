@@ -4,6 +4,7 @@ import { Button, Field, IconButton, Panel, Toggle } from './ui';
 import { useStudio } from '../store/useStudio';
 import { makeSampleFile, SAMPLE_COUNT } from '../engines/samples';
 import { fileFromDesktopImage, isDesktop } from '../engines/desktop';
+import { describeUploadFailure, formatBytes } from '../engines/imageInput';
 import type { GenerationSettings } from '../types';
 
 interface Props {
@@ -23,12 +24,6 @@ const MODES: Array<{ value: GenerationSettings['mode']; label: string }> = [
 
 const TEMPS = [0, 0.3, 0.5, 0.8];
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
   const {
     image,
@@ -43,6 +38,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
     warnings,
     generation,
     stats,
+    notify,
   } = useStudio();
   const [dragging, setDragging] = useState(false);
   const [advanced, setAdvanced] = useState(false);
@@ -56,9 +52,16 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
       inputRef.current?.click();
       return;
     }
-    void window.desktopApi!.openImage().then((payload) => {
-      if (payload) void fileFromDesktopImage(payload).then(onFile);
-    });
+    void (async () => {
+      try {
+        const payload = await window.desktopApi!.openImage();
+        if (!payload) return;
+        const file = await fileFromDesktopImage(payload);
+        onFile(file);
+      } catch (error) {
+        notify('error', `Could not read the image: ${describeUploadFailure(error)}`);
+      }
+    })();
   };
   const takes = Math.min(12, settings.continuation_limit ?? 6);
   const canResume = status === 'cancelled' || status === 'incomplete' || status === 'error';

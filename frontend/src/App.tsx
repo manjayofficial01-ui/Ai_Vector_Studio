@@ -15,8 +15,26 @@ import { IconButton } from './components/ui';
 import { api } from './api/client';
 import { subscribeEvents } from './api/stream';
 import { fileFromDesktopImage, isDesktop } from './engines/desktop';
+import {
+  DEFAULT_MAX_UPLOAD_BYTES,
+  describeUploadFailure,
+  validateImageFile,
+} from './engines/imageInput';
 import { useStudio } from './store/useStudio';
 import type { StudioEvent, WorkspaceTab } from './types';
+
+let uploadLimit: Promise<number> | null = null;
+
+/** Fetch the backend's upload limit once and remember it for the session. */
+function maxUploadBytes(): Promise<number> {
+  if (!uploadLimit) {
+    uploadLimit = api
+      .publicConfig()
+      .then((config) => config.maxUploadBytes || DEFAULT_MAX_UPLOAD_BYTES)
+      .catch(() => DEFAULT_MAX_UPLOAD_BYTES);
+  }
+  return uploadLimit;
+}
 
 const TABS: Array<[WorkspaceTab, string, ReactNode]> = [
   ['preview', 'Preview', <PlayCircle size={14} strokeWidth={1.75} />],
@@ -115,16 +133,29 @@ export default function App() {
   const handleFile = useCallback(
     async (file: File) => {
       const state = useStudio.getState();
+      const invalid = validateImageFile(file, await maxUploadBytes());
+      if (invalid) {
+        state.notify('error', invalid);
+        return;
+      }
+      let image;
       try {
         const project = await ensureProject();
-        const image = await api.uploadImage(project.id, file);
+        image = await api.uploadImage(project.id, file);
+      } catch (error) {
+        state.notify('error', `Upload failed: ${describeUploadFailure(error)}`);
+        return;
+      }
+      try {
         const profile = state.providers.find((item) => item.id === state.providerId)?.preprocessing_profile ?? 'reference';
         const processed = await api.preprocess(image.id, profile);
         state.setImage(image, processed.previewDataUrl);
         state.setMetadata(processed.metadata);
         state.notify('success', `${image.filename} loaded · ${image.width}×${image.height}`);
       } catch (error) {
-        state.notify('error', `Upload failed: ${(error as Error).message}`);
+        // The original is stored; only the derived preview failed.
+        state.setImage(image, null);
+        state.notify('warning', `Uploaded, but the preview could not be prepared: ${describeUploadFailure(error)}`);
       }
     },
     [ensureProject],
@@ -230,9 +261,16 @@ export default function App() {
       api.on('menu:stop', stopGeneration),
       api.on('menu:new-project', newProject),
       api.on('menu:open-image', () => {
-        void api.openImage().then((payload) => {
-          if (payload) void fileFromDesktopImage(payload).then(handleFile);
-        });
+        void (async () => {
+          try {
+            const payload = await api.openImage();
+            if (!payload) return;
+            const file = await fileFromDesktopImage(payload);
+            await handleFile(file);
+          } catch (error) {
+            notify('error', `Could not read the image: ${describeUploadFailure(error)}`);
+          }
+        })();
       }),
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
