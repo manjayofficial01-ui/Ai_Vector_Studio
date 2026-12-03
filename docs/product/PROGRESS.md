@@ -202,5 +202,11 @@ Rebuild the installer with both binaries, replace the release asset and checksum
 - **Smoke:** the packaged backend answered `/health` with version 0.3.0, `/api/v1/providers`, `/head/default` and `/head/render` (digest `sha256:0e743decaa9a0ecf`, 4 colours, 183 nodes). README, `docs/electron.md` and CHANGELOG record the artifact.
 - **Not verified:** clean-machine install and GUI launch; code signing.
 
+## GitHub publication (2026-12-03)
+
+- Pushed `build/2026-12-03` and fast-forwarded `main` to `ea37e98`; both remote refs now point at that commit. Tagged and pushed `v0.3.0`.
+- Created the public release at `https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.0` and uploaded `Ai_Vector_Studio.Setup.0.3.0.exe` (144,114,378 bytes; GitHub reports `sha256:24c144f6e89dbca8e2b8fc8a6c60b0785c8bf2d850115e9db4775cde3d5e1895`). The installer is unsigned; no clean-machine install/launch was possible in this environment.
+- README download name was corrected to the uploaded asset name.
+
 ## Exact next step (current)
-Commit the release metadata, push the branch and fast-forward `main` to origin, tag `v0.3.0`, and attach the built installer to the corresponding GitHub release. After that, decide whether to fund Mode A/C or align the two SVG serializers.
+Verify the v0.3.0 installer on a clean Windows machine and decide whether to fund Mode A/C or align the two SVG serializers. No code or release action is pending.
