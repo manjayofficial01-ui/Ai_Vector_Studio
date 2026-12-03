@@ -226,7 +226,48 @@ export interface SceneTree {
   stats: Record<string, number | Record<string, number>>;
 }
 
-export type WorkspaceTab = 'preview' | 'code' | 'replay' | 'compare';
+export interface HeadEuler {
+  yaw: number;
+  pitch: number;
+  roll: number;
+}
+
+export interface HeadRig {
+  schemaVersion: string;
+  rigId: string;
+  units: string;
+  camera: {
+    projectionMode: 'perspective' | 'orthographic';
+    focalLengthMm: number;
+    distanceOverRadius: number;
+    viewport: { width: number; height: number; cx: number; cy: number; scalePxPerR: number; [key: string]: unknown };
+    [key: string]: unknown;
+  };
+  pose: { eulerDeg: HeadEuler; lightDirection: number[]; [key: string]: unknown };
+  loomisScaffold: { jawDropDeg: number; [key: string]: unknown };
+  proportions: {
+    preset: string;
+    styleMultipliers: { jawBezierTension: number; caricatureExaggerationK: number; [key: string]: unknown };
+    [key: string]: unknown;
+  };
+  demographicMorphs: { ageYears: number; sexDimorphism: number; [key: string]: unknown };
+  expressionFACS: Record<string, number>;
+  landmarks3D: Array<{ id: string; zone: string; pos: number[] }>;
+  reillySplines: Array<Record<string, unknown>>;
+  snappingConstraints: Record<string, unknown>;
+  goldenRatioOverlay: { enabled: boolean; mode: string; showDecagonMask: boolean };
+  [key: string]: unknown;
+}
+
+export interface HeadRenderResult {
+  svg: string;
+  digest: string;
+  geometry: Record<string, number | string>;
+  certificate: ArtifactCertificate;
+  warnings: string[];
+}
+
+export type WorkspaceTab = 'preview' | 'code' | 'replay' | 'compare' | 'head';
 export type AppStatus =
   | 'empty'
   | 'image-loaded'

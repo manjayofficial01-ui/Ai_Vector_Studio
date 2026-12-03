@@ -6,6 +6,7 @@ import type {
   ArtifactCertificate,
   Generation,
   GenerationSettings,
+  HeadRig,
   ImageRecord,
   LayerNode,
   Notification,
@@ -82,6 +83,7 @@ interface StudioState {
   replay: { playing: boolean; positionMs: number; speed: number };
   compareMetrics: Record<string, number> | null;
   optimizedSvg: string | null;
+  headRig: HeadRig | null;
 
   setTheme: (theme: 'dark' | 'light') => void;
   setProject: (project: Project | null) => void;
@@ -111,6 +113,7 @@ interface StudioState {
   setReplay: (changes: Partial<StudioState['replay']>) => void;
   setCompareMetrics: (metrics: Record<string, number> | null) => void;
   setOptimizedSvg: (svg: string | null) => void;
+  setHeadRig: (rig: HeadRig | null) => void;
   resetGeneration: () => void;
 }
 
@@ -159,6 +162,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   replay: { playing: false, positionMs: 0, speed: 1 },
   compareMetrics: null,
   optimizedSvg: null,
+  headRig: null,
 
   setTheme: (theme) => {
     document.documentElement.dataset.theme = theme;
@@ -286,6 +290,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   setReplay: (changes) => set((state) => ({ replay: { ...state.replay, ...changes } })),
   setCompareMetrics: (compareMetrics) => set({ compareMetrics }),
   setOptimizedSvg: (optimizedSvg) => set({ optimizedSvg }),
+  setHeadRig: (headRig) => set({ headRig }),
 
   resetGeneration: () =>
     set({

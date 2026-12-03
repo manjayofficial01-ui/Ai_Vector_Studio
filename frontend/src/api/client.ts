@@ -2,6 +2,8 @@ import type {
   Capabilities,
   Generation,
   GenerationSettings,
+  HeadRenderResult,
+  HeadRig,
   ImageRecord,
   ModelDiscoveryResult,
   Project,
@@ -119,6 +121,11 @@ export const api = {
       '/svg/compare',
       json('POST')({ original_data_url: original, rendered_data_url: rendered }),
     ),
+  head: {
+    defaultRig: () => request<HeadRig>('/head/default'),
+    render: (rig: HeadRig) =>
+      request<HeadRenderResult>('/head/render', json('POST')({ rig })),
+  },
   exportFile: (
     svg: string,
     format: string,

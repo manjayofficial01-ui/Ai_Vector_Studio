@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Code2, Columns2, GitCompareArrows, Menu, PanelRight, PlayCircle, X } from 'lucide-react';
+import { Code2, Columns2, GitCompareArrows, Menu, PanelRight, PlayCircle, Skull, X } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { LeftSidebar } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
@@ -10,6 +10,7 @@ import { PreviewPane } from './components/PreviewPane';
 const CodePane = lazy(() => import('./components/CodePane').then((module) => ({ default: module.CodePane })));
 const ReplayPane = lazy(() => import('./components/ReplayPane').then((module) => ({ default: module.ReplayPane })));
 const ComparePane = lazy(() => import('./components/ComparePane').then((module) => ({ default: module.ComparePane })));
+const HeadPane = lazy(() => import('./components/HeadPane').then((module) => ({ default: module.HeadPane })));
 import { SettingsDialog } from './components/SettingsDialog';
 import { IconButton } from './components/ui';
 import { api } from './api/client';
@@ -42,6 +43,7 @@ const TABS: Array<[WorkspaceTab, string, ReactNode]> = [
   ['code', 'Code', <Code2 size={16} strokeWidth={1.75} />],
   ['replay', 'Replay', <Columns2 size={16} strokeWidth={1.75} />],
   ['compare', 'Compare', <GitCompareArrows size={16} strokeWidth={1.75} />],
+  ['head', 'Head', <Skull size={16} strokeWidth={1.75} />],
 ];
 
 function HelpDialog({ onClose }: { onClose: () => void }) {
@@ -380,6 +382,7 @@ export default function App() {
               {tab === 'code' && <CodePane />}
               {tab === 'replay' && <ReplayPane />}
               {tab === 'compare' && <ComparePane />}
+              {tab === 'head' && <HeadPane />}
             </Suspense>
           </div>
         </main>

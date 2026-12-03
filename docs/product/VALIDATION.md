@@ -88,4 +88,8 @@ A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 
 
 **Full suite after APP-027:** backend exited 0 with 95 passing dots (91 + 4 new). `docs/api.md` documents both endpoints and the pure-render contract.
 
+**APP-028 observed:** `npm test -- --reporter=dot` reported 7 files / 34 tests passed; `npm run lint` and `npm run build` exited clean, with a separate `HeadPane` chunk emitted. The new vitest case loads the canonical rig, changes yaw to 20°, renders through the mocked endpoint, asserts the submitted rig, and confirms the store's `finalSvg`/`certificate` and the rendered digest/count readout. The store's `setFinalSvg` re-canonicalises ids, so the test asserts the published SVG contains `<svg>` rather than byte equality with the API payload.
+
+**Latency observed (local ASGI, 2026-12-03):** 100 in-process kernel renders gave p50 0.746 ms, p95 1.369 ms, max 1.718 ms. 40 certified endpoint requests gave p50 21.6 ms, p95 42.5 ms, max 50.1 ms. The provisional 50 ms static-render SLO is met on this host, but this is not a production-hardware benchmark; real browser interaction and the 60 FPS mannequin remain NOT RUN.
+
 **Not run:** real-provider work, UI performance p95, screen-reader checks, and the remaining APP-027/028 gates.
