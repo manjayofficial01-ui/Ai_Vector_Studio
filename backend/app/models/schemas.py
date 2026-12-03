@@ -7,6 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.engines.parametric.rig import HeadRig
+
 
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -320,3 +322,16 @@ class ExportResult(BaseModel):
     content: str
     mime: str
     filename: str
+
+
+class HeadRenderRequest(BaseModel):
+    rig: HeadRig
+    settings: GenerationSettings = Field(default_factory=GenerationSettings)
+
+
+class HeadRenderResult(BaseModel):
+    svg: str
+    digest: str
+    geometry: dict[str, Any]
+    certificate: dict[str, Any]
+    warnings: list[str] = Field(default_factory=list)

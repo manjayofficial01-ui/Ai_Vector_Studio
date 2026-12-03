@@ -84,4 +84,8 @@ A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 
 
 **Full suite after APP-026:** backend exited 0 with 91 passing dots (81 baseline + 10 new).
 
+**APP-027 observed:** `test_head_api.py` passed 4/4. `GET /head/default` returned schema `1.0.0`, 36 landmarks, 6 chains and no quaternion field. `POST /head/render` with `color_mode=max, color_count=4, optimize_preset=balanced` returned a certificate whose measured `colors.actual` was ≤ 4 and equal to `palette.after_actual`; the SVG passed validation, was a sanitizer fixed point, carried `role`/`title`/`desc`, and contained provenance with `mode=parametric-head` and the rig digest as `generationId`. A configured `xkiro_api_key` did not appear in the response. Repeated identical requests returned identical SVG and certificate bytes, and `GET /generations` stayed empty. Unknown landmark ids and a degenerate camera both returned structured 422 `validation_error`.
+
+**Full suite after APP-027:** backend exited 0 with 95 passing dots (91 + 4 new). `docs/api.md` documents both endpoints and the pure-render contract.
+
 **Not run:** real-provider work, UI performance p95, screen-reader checks, and the remaining APP-027/028 gates.

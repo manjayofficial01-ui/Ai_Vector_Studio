@@ -14,10 +14,12 @@ from app.core.events import Event
 from app.core.jobs import cancel_job, get_broker, has_broker, start_job
 from app.core.ids import new_id
 from app.db import repository as repo
+from app.engines.assurance import assure
 from app.engines.exporting import build_export
 from app.engines.fidelity import compare
 from app.engines.ingestion import ingest_image
 from app.engines.optimization import optimize
+from app.engines.parametric import GeometryError, default_rig, render_head
 from app.engines.preprocessing import preprocess_image
 from app.engines.providers.discovery import discover_models
 from app.engines.providers.registry import create_provider, provider_types
@@ -31,6 +33,8 @@ from app.models.schemas import (
     ExportRequest,
     GenerationCreate,
     GenerationOut,
+    HeadRenderRequest,
+    HeadRenderResult,
     ModelDiscoveryRequest,
     ModelDiscoveryResult,
     ModelInfo,
@@ -413,6 +417,41 @@ async def scene_route(image_id: str) -> dict[str, Any]:
 @router.post("/svg/layers")
 async def layers_route(payload: ValidateRequest) -> dict[str, Any]:
     return build_scene_tree(payload.svg)
+
+
+@router.get("/head/default")
+async def head_default() -> dict[str, Any]:
+    """The canonical rig, generated server-side so constants have one source."""
+    return default_rig().model_dump(mode="json")
+
+
+@router.post("/head/render")
+async def head_render(payload: HeadRenderRequest) -> dict[str, Any]:
+    """Render a parametric head and certify it through the existing artifact Brain."""
+    try:
+        rendered = render_head(payload.rig)
+    except GeometryError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    settings = payload.settings
+    provenance = build_provenance(
+        generation_id=rendered.digest,
+        settings={**settings.model_dump(mode="json"), "rigDigest": rendered.digest},
+        mode="parametric-head",
+    )
+    outcome = assure(
+        rendered.svg,
+        settings,
+        provenance=provenance,
+        source_label="parametric head rig",
+    )
+    return HeadRenderResult(
+        svg=outcome.svg,
+        digest=rendered.digest,
+        geometry=rendered.geometry,
+        certificate=outcome.certificate.model_dump(mode="json", by_alias=True),
+        warnings=outcome.warnings,
+    ).model_dump(mode="json")
 
 
 @router.post("/export")
