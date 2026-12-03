@@ -45,7 +45,7 @@ def test_initialize_negotiates_protocol_and_advertises_tools() -> None:
         {"protocolVersion": "2025-06-18", "clientInfo": {"name": "test-ide", "version": "1"}},
     )
     assert response["result"]["protocolVersion"] == "2025-06-18"
-    assert response["result"]["serverInfo"] == {"name": "ai-vector-studio", "version": "0.2.0"}
+    assert response["result"]["serverInfo"] == {"name": mcp.SERVER_NAME, "version": mcp.SERVER_VERSION}
     assert "tools" in response["result"]["capabilities"]
 
 

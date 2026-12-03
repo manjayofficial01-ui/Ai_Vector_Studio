@@ -1,6 +1,6 @@
 # Changelog — cycle 2 (artifact contract)
 
-## 2026-12-03 — Parametric head engine, slice S1
+## 2026-12-03 — v0.3.0: parametric head engine, slice S1
 
 **Added**
 
