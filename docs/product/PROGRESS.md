@@ -195,5 +195,12 @@ Rebuild the installer with both binaries, replace the release asset and checksum
 - **Not verified:** rendered-image visual check (no SVG rasteriser), real browser interaction timing, screen-reader output, desktop GUI launch, Mode A/C/D, dataset licensing.
 - **Known limitation:** the browser XML serializer changes self-closing whitespace, so `certificate.size_bytes` describes API bytes, not re-serialised preview bytes.
 
+## v0.3.0 release build (2026-12-03)
+
+- **Observed:** version bumped to 0.3.0 in backend, MCP server, package metadata and lockfile; MCP test now derives the expected version from the constant instead of a hard-coded 0.2.0. Backend 99 and frontend 35 tests still pass.
+- **Build:** `package_backend.py` rebuilt both standalone executables; `npm run electron:build -- --config.directories.output=release-0.3.0 --win nsis` produced `frontend/release-0.3.0/Ai_Vector_Studio Setup 0.3.0.exe` (144,114,378 bytes, SHA-256 `24c144f6e89dbca8e2b8fc8a6c60b0785c8bf2d850115e9db4775cde3d5e1895`). Metadata ProductVersion/FileVersion 0.3.0; unsigned because no certificate is configured.
+- **Smoke:** the packaged backend answered `/health` with version 0.3.0, `/api/v1/providers`, `/head/default` and `/head/render` (digest `sha256:0e743decaa9a0ecf`, 4 colours, 183 nodes). README, `docs/electron.md` and CHANGELOG record the artifact.
+- **Not verified:** clean-machine install and GUI launch; code signing.
+
 ## Exact next step (current)
-Commit the review fixes and documentation, then decide whether to fund Mode A/C or align the two SVG serializers before expanding scope. No P0 or P1 remains open.
+Commit the release metadata, push the branch and fast-forward `main` to origin, tag `v0.3.0`, and attach the built installer to the corresponding GitHub release. After that, decide whether to fund Mode A/C or align the two SVG serializers.

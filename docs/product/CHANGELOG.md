@@ -22,6 +22,7 @@
 - Backend 81 → **99 tests**, frontend 33 → **35 tests**, `npm run lint` and `npm run build` clean.
 - Kernel render p95 1.369 ms; certified endpoint p95 42.5 ms on this host (local measurement, not production hardware).
 - `docs/api.md`, `docs/product/VALIDATION.md`, `README.md` and the stale INV-8/ADR statuses in `BRAIN-BLUEPRINT.md` updated.
+- Release build: PyInstaller backend and MCP binaries rebuilt, then `frontend/release-0.3.0/Ai_Vector_Studio Setup 0.3.0.exe` (144,114,378 bytes, SHA-256 `24c144f6e89dbca8e2b8fc8a6c60b0785c8bf2d850115e9db4775cde3d5e1895`, unsigned). Packaged `/health` reported version `0.3.0` and the certified head endpoint returned a measured certificate.
 
 **Unverified / deferred:** rendered-image visual check, browser interaction timing, screen-reader output, guide snapping (Mode A), critique (Mode C), Asaro shading, φ calipers, 60 FPS mannequin, rig persistence, dataset licensing review.
 

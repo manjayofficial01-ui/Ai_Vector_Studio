@@ -38,16 +38,16 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.2.0.exe` (136.8 MB) from the [v0.2.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.2.0).
+1. Download `Ai_Vector_Studio Setup 0.3.0.exe` (137.4 MB) from the [v0.3.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.0).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
 The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
 
-SHA-256 for the 0.2.0 installer:
+SHA-256 for the 0.3.0 installer:
 
 ```text
-002fd2f1405223a5187bb73e478d49b683125325ee5d98ae0498d58e87386290
+24c144f6e89dbca8e2b8fc8a6c60b0785c8bf2d850115e9db4775cde3d5e1895
 ```
 
 ### Run from source
@@ -166,7 +166,7 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 - Backend: **99 tests passing**.
 - Frontend: **35 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
-- Windows NSIS installer 0.2.0 built; the bundled backend answers `/health` and `/api/v1/providers`; installer metadata, checksum and signature status verified.
+- Windows NSIS installer 0.3.0 built; the bundled backend answers `/health`, `/api/v1/providers`, `/head/default` and `/head/render`; installer metadata, checksum and signature status verified.
 - Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
 
 ## Author / Publisher
