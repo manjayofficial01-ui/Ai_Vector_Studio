@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import xml.etree.ElementTree as ET
 from typing import Any
 
+from defusedxml.common import DefusedXmlException
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
@@ -439,12 +441,15 @@ async def head_render(payload: HeadRenderRequest) -> dict[str, Any]:
         settings={**settings.model_dump(mode="json"), "rigDigest": rendered.digest},
         mode="parametric-head",
     )
-    outcome = assure(
-        rendered.svg,
-        settings,
-        provenance=provenance,
-        source_label="parametric head rig",
-    )
+    try:
+        outcome = assure(
+            rendered.svg,
+            settings,
+            provenance=provenance,
+            source_label="parametric head rig",
+        )
+    except (ET.ParseError, DefusedXmlException) as exc:
+        raise ValidationError("Rig produced an unparseable SVG") from exc
     return HeadRenderResult(
         svg=outcome.svg,
         digest=rendered.digest,

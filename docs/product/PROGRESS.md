@@ -182,5 +182,18 @@ Rebuild the bundled backend and installer so the shipped app contains discovery,
 - **Docs:** `docs/mcp.md` (tool table, per-IDE config snippets, env options, example prompt, verification and limits) plus README feature bullet and MCP install section.
 - **Still unverified:** frozen MCP exe launched from an actually installed copy on a clean machine, third-party IDE config schema variations, screen-reader output, desktop GUI launch and Docker Compose.
 
-## Exact next step (current)
+## Exact next step (previous cycle)
 Rebuild the installer with both binaries, replace the release asset and checksum, and push.
+
+## Parametric head S1 (2026-12-03, current session)
+
+- **Mode:** build on an existing app; Stage 0B baseline re-run before code. Branch `build/2026-12-03` from clean `main` at `c709d0a`; blueprint committed first (`2f39c6b`), then APP-026 (`1957a0c`), APP-027 (`19c0eea`), APP-028 (`f757ee0`).
+- **Baseline observed:** backend 81 tests (exit 0), frontend 33 tests, typecheck clean. No 3D, quaternion, projection or spline code existed.
+- **Built:** pure Head Geometry Brain (APP-026), certified `/head/default` + `/head/render` endpoints reusing the artifact assurance pipeline (APP-027), Head workspace tab with pose/stylisation controls and certificate readout (APP-028). ADR-010…013; docs/api.md, README, BASELINE, VALIDATION, CHANGELOG updated; stale INV-8/ADR statuses in BRAIN-BLUEPRINT corrected.
+- **Independent review:** one P0 (quaternion order), two P1 (rig-id injection/500; stale published artifact) and five P2 findings were fixed and retested. The projection-scale bug was found during the fix pass.
+- **Observed verification:** backend 99 tests, frontend 35 tests, lint and build clean. Kernel render p95 1.369 ms; endpoint p95 42.5 ms on this host. Sanitizer fixed point holds for emitted SVG.
+- **Not verified:** rendered-image visual check (no SVG rasteriser), real browser interaction timing, screen-reader output, desktop GUI launch, Mode A/C/D, dataset licensing.
+- **Known limitation:** the browser XML serializer changes self-closing whitespace, so `certificate.size_bytes` describes API bytes, not re-serialised preview bytes.
+
+## Exact next step (current)
+Commit the review fixes and documentation, then decide whether to fund Mode A/C or align the two SVG serializers before expanding scope. No P0 or P1 remains open.

@@ -198,7 +198,12 @@ class HeadRig(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     schemaVersion: str = "1.0.0"
-    rigId: str = Field(default="canonical_adult_hybrid_v1", min_length=1, max_length=64)
+    rigId: str = Field(
+        default="canonical_adult_hybrid_v1",
+        min_length=1,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9._:-]+$",
+    )
     units: str = "normalized_sphere_radius_R"
     camera: Camera = Field(default_factory=Camera)
     pose: Pose = Field(default_factory=Pose)

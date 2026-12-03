@@ -39,7 +39,7 @@ The Brain currently has two engines:
 
 What it explicitly does **not** own: provider vendor specifics, storage engine choice, UI framework, model weights, and the user's source asset beyond a normalized reference.
 
-**The central gap this cycle found:** the Assurance engine is a *sanitizer*, not an *assurer*. It removes what is unsafe but does not measure, guarantee or report what is good. The artifact leaves the pipeline as whatever text the model emitted, after removal of dangerous elements. There is no stage that can state how many colors the output actually uses, whether its node economy is reasonable, or whether it is truly vector-native beyond "no `<image>` survived". The competitive research in `docs/research/` independently converges on the same requirement, which is why this gap is a Brain-level one and not a feature request.
+**The central gap this cycle found:** the Assurance engine is a *sanitizer*, not an *assurer*. It removes what is unsafe but does not measure, guarantee or report what is good. The artifact leaves the pipeline as whatever text the model emitted, after removal of dangerous elements. There is no stage that can state how many colors the output actually uses, whether its node economy is reasonable, or whether it is truly vector-native beyond "no `<image>` survived". The competitive research in `docs/research/` independently converges on the same requirement, which is why this gap is a Brain-level one and not a feature request. **(Closed in the artifact-contract cycle: APP-017/018 `done-verified`.)**
 
 ---
 
@@ -154,7 +154,7 @@ Scoring per the Brain skill: `EV` existential value ×7, `AG` architectural grav
 | INV-5 | Partial model output never corrupts the canonical buffer | continuation merges via `safe_merge`; the preview sanitizer works on a copy | **observed** `generation.py:261-269` |
 | INV-6 | Every SVG element carries a stable id so the editor and layer tree agree | `canonicalize_ids` + `ensureStableIds` | **observed** `svg_security.py:193-208` |
 | INV-7 | Decoded images are bounded (bytes, pixels, depth) | ingest limits | **observed** `ingestion.py:54-82` |
-| **INV-8** | **The published artifact declares its measurable properties: actual color count, node and path economy, true-vector status, fidelity against the reference** | **does not exist** | **Absent — the gap this cycle found** |
+| **INV-8** | **The published artifact declares its measurable properties: actual color count, node and path economy, true-vector status, fidelity against the reference** | `assurance.assure` + `artifact.measure`; certificate on generation rows and export | **Observed — APP-017/018 `done-verified` in `ROADMAP.md`** |
 
 INV-8 is the invariant the competitive research independently converges on ("validate the actual visible palette after geometry optimization and export; expose the actual output color count rather than only the requested value"). It is the single addition that converts Vector Studio from *a viewer for model output* into *a studio that certifies vector artifacts*.
 
@@ -243,7 +243,7 @@ Project ──1:N── Image ──1:N── Generation ──1:N── Event
 | Tier | Needs | Current state |
 |---|---|---|
 | T1 Brain | unit, contract, failure-injection, concurrency, fuzz on the sanitizer | Sanitizer has dedicated tests (`backend/tests/test_svg_security.py`); **no fuzz or property test** over SVG inputs |
-| T1 Brain | **artifact property tests** — palette count, node economy, true-vector | **Absent** (follows from INV-8 being absent) |
+| T1 Brain | **artifact property tests** — palette count, node economy, true-vector | Present (`backend/tests/test_artifact.py`, `test_palette.py`, `test_assurance.py`); APP-017/018 `done-verified` |
 | T1 Brain | provider-adapter contract tests against a shared harness | Adapter tests exist; a shared contract harness does not |
 | T2 Reference Assets | ingest edge cases, decompression bombs, EXIF, alpha | Present (`backend/tests/test_ingestion_preprocessing.py`) |
 | T2 Persistence | migration and cascade tests | **Unverified** |
@@ -273,9 +273,9 @@ Existing ADRs: `docs/product/decisions/ADR-001.md`, `ADR-002.md`.
 |---|---|---|---|
 | ADR-001 (existing) | Provider abstraction behind one port | Direct vendor SDK calls | A provider needs a capability the port cannot express |
 | ADR-002 (existing) | Native SVG document format, stable ids | Raster-only outputs, JSON graph | Layer editing cannot address nodes |
-| **ADR-003 (proposed)** | **The Brain publishes artifacts with declared properties; assurance runs inside the generation path** | (a) assurance as an optional post-hoc tool the user runs; (b) prompt-only guidance to the model; (c) a separate microservice | The assurance stage cannot meet latency, or the model proves able to honour the contract directly |
-| **ADR-004 (proposed)** | **Color count is enforced deterministically on the artifact, not requested from the model** | (a) prompt-level "use N colors"; (b) trusting the model | The model's palette adherence proves reliable across providers |
-| **ADR-005 (proposed)** | **The server allow-list becomes authoritative; the client mirrors it** | Keep the current asymmetric behaviour | The two sanitizers diverge further |
+| **ADR-003 (accepted)** | **The Brain publishes artifacts with declared properties; assurance runs inside the generation path** | (a) assurance as an optional post-hoc tool the user runs; (b) prompt-only guidance to the model; (c) a separate microservice | The assurance stage cannot meet latency, or the model proves able to honour the contract directly |
+| **ADR-004 (accepted)** | **Color count is enforced deterministically on the artifact, not requested from the model** | (a) prompt-level "use N colors"; (b) trusting the model | The model's palette adherence proves reliable across providers |
+| **ADR-005 (accepted)** | **The server allow-list becomes authoritative; the client mirrors it** | Keep the current asymmetric behaviour | The two sanitizers diverge further |
 | **ADR-006 (proposed)** | Reference Assets is reached through a port, not by inline file access | Inline access (current) | A second reference source (URL, scanner, API) appears |
 
 **Fitness functions to implement as CI checks:** no provider adapter imports outside the port module; the artifact contract's required fields are present on every published artifact; the sanitizer's output is a fixed point (sanitizing twice changes nothing); the client's sanitizer output is a subset of the server's.

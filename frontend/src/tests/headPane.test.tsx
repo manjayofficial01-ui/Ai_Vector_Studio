@@ -37,7 +37,7 @@ const certificate = {
 } as unknown as ArtifactCertificate;
 
 const output: HeadRenderResult = {
-  svg: '<svg role="img" />',
+  svg: '<svg xmlns="http://www.w3.org/2000/svg" id="node-svg-1" role="img" aria-label="Parametric head" />',
   digest: 'sha256:test-digest',
   geometry: { landmarkCount: 36, splineCount: 6 },
   certificate,
@@ -63,9 +63,28 @@ describe('parametric head pane', () => {
 
     await waitFor(() => expect(renderHead).toHaveBeenCalledTimes(1));
     expect(renderHead.mock.calls[0][0].pose.eulerDeg.yaw).toBe(20);
-    await waitFor(() => expect(useStudio.getState().finalSvg).toContain('<svg'));
+    // The preview's XML serializer drops the space before "/>"; counts and
+    // element identity are unchanged, so compare on that normalised form.
+    const normalise = (svg: string) => svg.replace(/\s*\/>/g, '/>');
+    await waitFor(() => expect(normalise(useStudio.getState().finalSvg)).toBe(normalise(output.svg)));
     expect(useStudio.getState().certificate).toBe(certificate);
     expect(screen.getByText('sha256:test-digest')).toBeTruthy();
     expect(screen.getByText('4 / 12')).toBeTruthy();
+  });
+
+  it('invalidates the published artifact when the rig is edited', async () => {
+    vi.spyOn(api.head, 'defaultRig').mockResolvedValue(rig);
+    vi.spyOn(api.head, 'render').mockResolvedValue(output);
+    render(<HeadPane />);
+    const yaw = await screen.findByRole('slider', { name: /Yaw/i });
+    fireEvent.click(screen.getByRole('button', { name: 'Render head' }));
+    // The preview's XML serializer drops the space before "/>"; counts and
+    // element identity are unchanged, so compare on that normalised form.
+    const normalise = (svg: string) => svg.replace(/\s*\/>/g, '/>');
+    await waitFor(() => expect(normalise(useStudio.getState().finalSvg)).toBe(normalise(output.svg)));
+
+    fireEvent.change(yaw, { target: { value: '45' } });
+    expect(useStudio.getState().finalSvg).toBe('');
+    expect(useStudio.getState().certificate).toBeNull();
   });
 });

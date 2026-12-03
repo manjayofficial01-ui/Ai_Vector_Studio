@@ -31,6 +31,10 @@ export function HeadPane() {
     if (!headRig) return;
     setHeadRig(change(headRig));
     setResult(null);
+    // The preview, layer tree, certificate and export all read the store.
+    // Editing a rig must invalidate the previously published artifact.
+    setFinalSvg('');
+    setCertificate(null);
   };
 
   const setPose = (changes: Partial<HeadEuler>) =>

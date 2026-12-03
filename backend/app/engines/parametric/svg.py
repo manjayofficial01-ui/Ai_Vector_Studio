@@ -11,7 +11,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 from app.engines.parametric.geometry import apply_morphs, project
 from app.engines.parametric.rig import HeadRig
@@ -45,14 +45,15 @@ def render_head(rig: HeadRig) -> HeadRender:
         raise GeometryError("outer contour references missing landmarks: " + ", ".join(missing))
 
     viewport = rig.camera.viewport
-    label = escape(rig.rigId)
+    text_label = escape(rig.rigId)
+    aria_label = quoteattr(f"Parametric head {rig.rigId}")
     parts = [
         '<svg xmlns="http://www.w3.org/2000/svg" '
         f'viewBox="0 0 {viewport.width} {viewport.height}" '
         f'width="{viewport.width}" height="{viewport.height}" '
-        f'id="node-svg-1" role="img" aria-label="Parametric head {label}">',
+        f'id="node-svg-1" role="img" aria-label={aria_label}>',
         '<title id="node-title-1">Parametric human head</title>',
-        f'<desc id="node-desc-1">Deterministic construction from rig {label}. '
+        f'<desc id="node-desc-1">Deterministic construction from rig {text_label}. '
         "Stylised geometry, not an identity inference.</desc>",
     ]
 
@@ -73,13 +74,14 @@ def render_head(rig: HeadRig) -> HeadRender:
         path = catmull_rom_path(
             [projected[name] for name in chain.landmarkChain], tension=chain.tension
         )
-        parts.append(f'<path id="{escape(chain.id)}" d="{path}" />')
+        parts.append(f'<path id={quoteattr(chain.id)} d="{path}" />')
     parts.append("</g>")
 
     parts.append('<g id="landmarks" fill="#b45309">')
     for name in sorted(projected):
         u, v = projected[name]
-        parts.append(f'<circle id="lm-{escape(name)}" cx="{fmt(u)}" cy="{fmt(v)}" r="2.5" />')
+        circle_id = quoteattr("lm-" + name)
+        parts.append(f'<circle id={circle_id} cx="{fmt(u)}" cy="{fmt(v)}" r="2.5" />')
     parts.append("</g></svg>")
 
     svg = "".join(parts)

@@ -185,9 +185,10 @@ def apply_morphs(rig: HeadRig) -> dict[str, Vec]:
 def euler_to_quaternion(yaw: float, pitch: float, roll: float) -> tuple[float, float, float, float]:
     """Intrinsic R = Rz(roll) * Ry(yaw) * Rx(pitch), returned as (w, x, y, z)."""
     y, p, r = (math.radians(value) * 0.5 for value in (yaw, pitch, roll))
-    qx = (math.sin(y), 0.0, 0.0, math.cos(y))
-    qy = (0.0, 0.0, math.sin(p), math.cos(p))
-    qz = (0.0, 0.0, math.sin(r), math.cos(r))
+    # (w, x, y, z) order: the cosine is always the scalar component.
+    qx = (math.cos(y), math.sin(y), 0.0, 0.0)
+    qy = (math.cos(p), 0.0, math.sin(p), 0.0)
+    qz = (math.cos(r), 0.0, 0.0, math.sin(r))
     # q = qz * qy * qx
     def mul(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
         aw, ax, ay, az = a
@@ -219,6 +220,11 @@ def project(points: dict[str, Vec], rig: HeadRig) -> dict[str, tuple[float, floa
     )
     camera = rig.camera
     viewport = camera.viewport
+    # 85 mm is the reference lens. The viewport's scale is pixels per R at the
+    # camera's reference plane, so perspective is a divide by (D - Z)/D and the
+    # lens only changes magnification — a longer lens enlarges, not shrinks.
+    lens_factor = camera.focalLengthMm / 85.0
+    focal_px = viewport.scalePxPerR * lens_factor
     distance = camera.distanceOverRadius * rig.loomisScaffold.sphereRadiusR
     perspective = camera.projectionMode == "perspective"
     projected: dict[str, tuple[float, float]] = {}
@@ -227,11 +233,11 @@ def project(points: dict[str, Vec], rig: HeadRig) -> dict[str, tuple[float, floa
         cy = sum(row[1] * value for row, value in zip(rotation, (px, py, pz)))
         cz = sum(row[2] * value for row, value in zip(rotation, (px, py, pz)))
         if perspective:
-            denominator = distance - cz
+            denominator = (distance - cz) / distance
             if denominator <= 1e-3:
                 raise GeometryError(f"degenerate projection for {name}; camera is inside the rig")
-            u = viewport.cx + viewport.scalePxPerR * cx / denominator
-            v = viewport.cy - viewport.scalePxPerR * cy / denominator
+            u = viewport.cx + focal_px * cx / denominator
+            v = viewport.cy - focal_px * cy / denominator
         else:
             u = viewport.cx + viewport.scalePxPerR * cx
             v = viewport.cy - viewport.scalePxPerR * cy

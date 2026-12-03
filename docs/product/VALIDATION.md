@@ -92,4 +92,19 @@ A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 
 
 **Latency observed (local ASGI, 2026-12-03):** 100 in-process kernel renders gave p50 0.746 ms, p95 1.369 ms, max 1.718 ms. 40 certified endpoint requests gave p50 21.6 ms, p95 42.5 ms, max 50.1 ms. The provisional 50 ms static-render SLO is met on this host, but this is not a production-hardware benchmark; real browser interaction and the 60 FPS mannequin remain NOT RUN.
 
+### Independent review and fixes (2026-12-03)
+
+A fresh reviewer inspected `c709d0a..HEAD` without the builder's summary and reported one P0, two P1 and five P2 findings. All were fixed and retested:
+
+- **P0 quaternion convention:** the quaternion components were reversed, so the default head rendered upside down. Fixed to `(cos θ/2, sin θ/2, …)` in (w,x,y,z) order. A regression test now asserts crown < eye < chin in viewport coordinates and that a 90° X rotation yields the expected quaternion.
+- **P1 rig id injection / 500:** `rigId` is now pattern-restricted and emitted with `quoteattr`; unparseable assurance output is caught and mapped to 422. A test asserts `evil" onload="…"` never produces an SVG.
+- **P1 stale published artifact:** editing any rig control now clears `finalSvg` and `certificate` from the store; a vitest case asserts invalidation.
+- **P2 spline continuity:** implemented true centripetal (α=0.5) knot spacing with explicit wrap-around for closed chains; tests assert tangent continuity at open and closed knots.
+- **P2 projection scale:** the earlier formula divided by `D−Z` without normalising by `D`, and treated focal length as camera distance. The lens now scales magnification and perspective divides by `(D−Z)/D`; the default head spans ~608 px vertically in the 1000 px viewport instead of ~43 px. A test bounds that height.
+- **P2 misc:** `docs/api.md` now distinguishes FastAPI `detail` 422s from structured geometry errors; the import-boundary test parses AST rather than scanning strings; focal length is live; ADR numbers were corrected to 010–013 to avoid colliding with the existing proposed ADR-006.
+
+**Final verification after fixes:** backend exited 0 with 99 passing dots; frontend 7 files / 35 tests passed, `npm run lint` and `npm run build` clean.
+
+**Known limitation:** the browser's XML serializer writes `/>` where the server writes ` />`. Certificate counts and element identity are unchanged, but the recorded `size_bytes` describes the API bytes, not the re-serialised preview bytes. The test compares on a normalised form; aligning both serializers is a separate hardening item. Visual appearance is inferred from projected landmark coordinates — no SVG rasteriser was available in this environment, so a rendered-image check is NOT RUN.
+
 **Not run:** real-provider work, UI performance p95, screen-reader checks, and the remaining APP-027/028 gates.

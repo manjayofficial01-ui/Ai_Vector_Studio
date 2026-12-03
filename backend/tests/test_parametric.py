@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import math
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from app.engines.parametric import (
     default_rig,
     render_head,
 )
-from app.engines.parametric.geometry import apply_morphs, project
+from app.engines.parametric.geometry import apply_morphs, euler_to_quaternion, project
 from app.engines.parametric.rig import HeadRig, Landmark3D, SplineChain
 from app.engines.parametric.splines import bezier_segments, catmull_rom_path
 from app.engines.svg_security import sanitize_svg
@@ -48,6 +49,23 @@ def test_render_is_deterministic_and_pose_sensitive() -> None:
     assert render_head(rig).digest == first.digest
     rig.pose.eulerDeg.yaw = 20.0
     assert render_head(rig).svg != first.svg
+
+
+def test_default_pose_keeps_the_crown_above_the_chin() -> None:
+    rig = default_rig()
+    projected = project(apply_morphs(rig), rig)
+    assert projected["VTX"][1] < projected["EYE_L"][1] < projected["MEN"][1]
+    # The spec's 240 px/R default should fill a useful part of a 1000px canvas.
+    assert 300 < projected["MEN"][1] - projected["VTX"][1] < 900
+    assert euler_to_quaternion(0, 0, 0) == pytest.approx((1.0, 0.0, 0.0, 0.0))
+    assert euler_to_quaternion(90, 0, 0) == pytest.approx((math.cos(math.pi / 4), math.sin(math.pi / 4), 0.0, 0.0))
+
+
+def test_focal_length_changes_projection() -> None:
+    rig = default_rig()
+    baseline = render_head(rig).svg
+    rig.camera.focalLengthMm = 35.0
+    assert render_head(rig).svg != baseline
 
 
 def test_emitted_svg_is_a_sanitizer_fixed_point() -> None:
@@ -93,16 +111,26 @@ def test_non_finite_input_is_rejected() -> None:
         Landmark3D(id="BAD", pos=[0.0, float("nan"), 0.0])
 
 
-def test_spline_control_handles_are_c1_continuous() -> None:
+def test_spline_tangents_are_continuous_at_open_and_closed_knots() -> None:
     chain = [(0.0, 0.0), (1.0, 2.0), (2.0, 0.0), (3.0, 2.0)]
-    segments = bezier_segments(chain, tension=0.5)
-    assert len(segments) == 3
-    for left, right in zip(segments, segments[1:]):
-        knot = left[3]
-        assert knot == right[0]
-        incoming = (knot[0] - left[2][0], knot[1] - left[2][1])
-        outgoing = (right[1][0] - knot[0], right[1][1] - knot[1])
-        assert incoming == pytest.approx(outgoing)
+    open_segments = bezier_segments(chain, tension=0.5)
+    assert len(open_segments) == 3
+
+    def assert_continuous(segments: list[tuple[tuple[float, float], ...]], closed: bool = False) -> None:
+        for index, left in enumerate(segments):
+            if not closed and index == len(segments) - 1:
+                break
+            right = segments[(index + 1) % len(segments)]
+            knot = left[3]
+            assert right[0] == knot
+            incoming = (knot[0] - left[2][0], knot[1] - left[2][1])
+            outgoing = (right[1][0] - knot[0], right[1][1] - knot[1])
+            cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
+            assert cross == pytest.approx(0.0, abs=1e-6)
+            assert incoming[0] * outgoing[0] + incoming[1] * outgoing[1] > 0
+
+    assert_continuous(open_segments)
+    assert_continuous(bezier_segments(chain, tension=0.5, closed=True), closed=True)
     assert catmull_rom_path(chain).startswith("M0,0 C")
 
 
@@ -110,6 +138,21 @@ def test_brain_has_no_host_or_transport_imports() -> None:
     forbidden = ("fastapi", "app.api", "app.db", "PIL", "requests", "datetime", "random")
     root = Path(__file__).parents[1] / "app" / "engines" / "parametric"
     for source in root.glob("*.py"):
-        tree = source.read_text(encoding="utf-8")
-        for name in forbidden:
-            assert f"import {name}" not in tree, f"{source.name} imports {name}"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            for name in names:
+                assert not any(name == bad or name.startswith(bad + ".") for bad in forbidden), (
+                    f"{source.name} imports {name}"
+                )
+
+
+def test_rig_id_cannot_inject_markup() -> None:
+    with pytest.raises(ValidationError):
+        HeadRig(rigId='evil" onload="alert(1)')
+    with pytest.raises(ValidationError):
+        HeadRig(rigId="nul\x00char")

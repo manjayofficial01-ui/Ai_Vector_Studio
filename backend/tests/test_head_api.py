@@ -66,6 +66,14 @@ async def test_head_render_is_repeatable_and_creates_no_generation(client: httpx
     assert generations.json() == []
 
 
+async def test_head_render_rejects_unsafe_rig_id(client: httpx.AsyncClient) -> None:
+    rig = await _rig(client)
+    rig["rigId"] = 'evil" onload="alert(1)'
+    response = await client.post("/api/v1/head/render", json={"rig": rig})
+    assert response.status_code == 422
+    assert "<svg" not in response.text
+
+
 async def test_head_render_rejects_unrenderable_rig(client: httpx.AsyncClient) -> None:
     rig = await _rig(client)
     rig["reillySplines"][0]["landmarkChain"] = ["VTX", "NO_SUCH_LANDMARK"]

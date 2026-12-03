@@ -1,6 +1,6 @@
 # Brain Blueprint — Parametric Human Head Engine
 
-**Status:** proposed architecture, not yet implemented. **Date:** 2026-12-03. **Owner:** unassigned.
+**Status:** S1 implemented and verified on 2026-12-03 (APP-026…028); ranks 4–8 remain proposed. **Date:** 2026-12-03. **Owner:** unassigned.
 **Source specification:** `C:/Users/Manjay Dangol/OneDrive/Desktop/drawing head.html` (print-ready technical report; referred to below as `SPEC`).
 **Method:** `brain-of-application-by-manjay`, phases 0–3. No implementation code is authorised by this document.
 
@@ -110,7 +110,7 @@ frontend shell (Tier 3)
 
 **Allowed dependency direction:** shell → API → Head Geometry Brain → (return value) → Artifact Brain. The Brain imports only stdlib math, JSON and its own typed models; no FastAPI, SQLAlchemy, aiosqlite, PIL, DOM, `requests`, clock or randomness. `proposed`; enforce with an AST import test in `backend/tests/test_architecture.py` (fitness function FF-1).
 
-**Why the kernel is Python, not TypeScript/Rust-WASM (deviation from SPEC Phase 1).** `observed`: the artifact Brain, sanitizer, certificate and export are Python; the frontend is a shell. `inferred`: a second math implementation in TS would duplicate canonical constants and break the byte-identical determinism invariant, and WASM/FFI adds a build toolchain the repo does not have. One Python kernel is the lower-risk path to a truthful artifact. **Revisit trigger:** Mode D is funded and a measured p95 exceeds budget — then compile the same kernel to WASM rather than porting it. Record as ADR-006.
+**Why the kernel is Python, not TypeScript/Rust-WASM (deviation from SPEC Phase 1).** `observed`: the artifact Brain, sanitizer, certificate and export are Python; the frontend is a shell. `inferred`: a second math implementation in TS would duplicate canonical constants and break the byte-identical determinism invariant, and WASM/FFI adds a build toolchain the repo does not have. One Python kernel is the lower-risk path to a truthful artifact. **Revisit trigger:** Mode D is funded and a measured p95 exceeds budget — then compile the same kernel to WASM rather than porting it. Record as ADR-010.
 
 **Client mirror rule.** The rig JSON schema is shared: backend publishes a JSON Schema; frontend derives its TypeScript types from it (or a checked-in generated file with a CI diff check, FF-2). Numeric constants must have exactly one source — the backend canonical registry — so UI presets cannot drift.
 
@@ -207,10 +207,10 @@ Structured log/metric events for: `request_id`, `schemaVersion`, `rigId`, `rigDi
 
 | ID | Decision | Revisit trigger |
 |---|---|---|
-| ADR-006 (proposed) | Single Python canonical kernel; no TS/WASM fork in v1; MODE D deferred | Mode D funded or render p95 above budget |
-| ADR-007 (proposed) | φ / Marquardt overlay optional, off by default, aesthetic-only; no physiognomy claims | owner approves different framing or dataset licensing resolves |
-| ADR-008 (proposed) | Head Geometry Brain separate from Vector Artifact Brain with a one-way ArtifactSink port | a durable, multi-process rig workflow appears (then consider a network) |
-| ADR-009 (proposed) | No inference of age/sex/ancestry from user images; all such inputs explicit stylisation controls | explicit policy/owner decision |
+| ADR-010 (proposed) | Single Python canonical kernel; no TS/WASM fork in v1; MODE D deferred | Mode D funded or render p95 above budget |
+| ADR-011 (proposed) | φ / Marquardt overlay optional, off by default, aesthetic-only; no physiognomy claims | owner approves different framing or dataset licensing resolves |
+| ADR-012 (proposed) | Head Geometry Brain separate from Vector Artifact Brain with a one-way ArtifactSink port | a durable, multi-process rig workflow appears (then consider a network) |
+| ADR-013 (proposed) | No inference of age/sex/ancestry from user images; all such inputs explicit stylisation controls | explicit policy/owner decision |
 
 **Fitness functions:** FF-1 forbidden imports in `backend/app/engines/parametric/**`; FF-2 generated TS types match the published JSON Schema; FF-3 determinism property; FF-4 certificate-measured equality; FF-5 benchmark harness (APP-025) consumes head renders once it exists.
 
@@ -224,7 +224,7 @@ Structured log/metric events for: `request_id`, `schemaVersion`, `rigId`, `rigDi
 |---|---|---|---|
 | Users want a head generator inside a raster→SVG studio | SPEC only; no repository ticket or telemetry | low | confirm with a user before building beyond the first slice |
 | SPEC's canonical constants and empirical claims are correct | `documented`, untested; SPEC itself rejects most φ claims | medium for rational locks, low for anthropometric ranges | independent verification and cited source before shipping numeric datasets |
-| Single Python kernel can meet interactive latency | `unknown`; no benchmark | low | measure p95 in the first slice; ADR-006 revisit trigger |
+| Single Python kernel can meet interactive latency | `unknown`; no benchmark | low | measure p95 in the first slice; ADR-010 revisit trigger |
 | 60 FPS Mode D is worth its cost | SPEC target 60 FPS, no demand evidence | low | defer behind kernel and gate |
 | The new work does not conflict with the roadmap's non-goals | `ROADMAP.md:39` excludes tracing and pen tools, not procedural generation | medium | state the distinction in the first PR and re-check with the owner |
 | Anthropometric dataset licensing/attribution | `unknown` | — | human review before including Farkas/Marquardt numbers |
@@ -249,8 +249,8 @@ Structured log/metric events for: `request_id`, `schemaVersion`, `rigId`, `rigDi
 
 ## 14. Decision requested before implementation
 
-1. **Kernel location:** confirm Python (this blueprint's recommendation, ADR-006) or override to TypeScript/Rust-WASM.
+1. **Kernel location:** confirm Python (this blueprint's recommendation, ADR-010) or override to TypeScript/Rust-WASM.
 2. **Scope:** approve S1 only, or include a specific additional mode.
 3. **Dataset policy:** approve "stylisation-only" framing and deferral of Farkas/Marquardt numeric values, or commission the licensing review first.
 
-These are owner decisions, not agent defaults; until they are made, this document is the deliverable and no application code has been changed.
+S1 was implemented with the recommended defaults (Python kernel, S1 only, stylisation-only framing) and verified on 2026-12-03. The decisions above remain owner-reviewable for expansion beyond S1; ADR-010…013 record the consequences.

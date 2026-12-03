@@ -26,6 +26,7 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 - **Real streaming** — SSE token/chunk streaming, live sanitized preview, stop, resume, bounded continuation takes and a circuit breaker.
 - **Editable SVG** — CodeMirror source editor, format/find/replace, layer tree, visibility/lock controls, property editing, reorder, duplicate and delete.
 - **Artifact contract** — deterministic colour-count enforcement, measured certificate (colours, nodes, paths, gradients, true-vector status, palette ΔE), accessible SVG semantics, optimiser and server-authored export provenance.
+- **Parametric head (S1)** — a deterministic, side-effect-free head rig renders certified SVG from pose and stylisation controls; no provider call, generation row or demographic inference is involved. See [docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md](docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md).
 - **Compare and replay** — side-by-side, slider, overlay and difference views; replay of the actual streamed generation with WebM export where supported.
 - **Export profiles** — SVG, compact SVG, browser SVG, PNG, JPEG, PDF via print, raw model text and project JSON.
 - **Desktop app** — Electron shell with sandboxed preload, native file dialogs, persistent window state, offline font bundle and bundled FastAPI backend.

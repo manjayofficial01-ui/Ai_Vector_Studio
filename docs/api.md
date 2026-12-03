@@ -86,7 +86,7 @@ Event types: `job.started`, `job.queued`, `image.preprocessed`, `model.connected
 
 `rig` must conform to `HeadRigV1` (`schemaVersion`, camera, pose, Loomis scaffold, proportions, demographic morphs, FACS AUs, landmarks and spline chains). Euler angles are authoritative; the redundant quaternion from the source specification is intentionally absent. Demographic fields are explicit stylisation inputs and are never inferred from an image. The optional φ overlay is accepted for compatibility but does not alter base geometry.
 
-Rendering is pure and side-effect free: no provider, generation row, image or database write is involved. The emitted SVG is handed to the same assurance pipeline as model output, so the response certificate is measured on the published bytes. Provenance uses the rig digest as `generationId` and `mode="parametric-head"`. Credentials never enter this path. Invalid chains or a camera inside the rig return a structured 422 `validation_error`.
+Rendering is pure and side-effect free: no provider, generation row, image or database write is involved. The emitted SVG is handed to the same assurance pipeline as model output, so the response certificate is measured on the published bytes. Provenance uses the rig digest as `generationId` and `mode="parametric-head"`. Credentials never enter this path. Schema violations (including an unknown chain id or an unsafe rig id) return HTTP 422 with FastAPI's standard `detail` array; a camera inside the rig or another unrenderable geometry returns a structured 422 `validation_error`.
 
 ## SVG tools
 

@@ -1,5 +1,30 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-03 — Parametric head engine, slice S1
+
+**Added**
+
+- `docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md` — evidence-labelled Brain-first architecture for the supplied parametric head specification; ADR-010…013 record the kernel, φ, topology and no-inference decisions.
+- `backend/app/engines/parametric/` — pure `HeadRigV1` contract, canonical landmark registry, deterministic morphs, quaternion rotation, perspective/orthographic projection, centripetal Catmull–Rom → cubic Bézier conversion and fixed-format SVG emission. No host, transport, storage, clock or random imports.
+- `GET /api/v1/head/default` and `POST /api/v1/head/render` — the server-owned canonical rig and a certified render that reuses the existing assurance pipeline, creates no generation row and touches no provider.
+- A fifth **Head** workspace tab with keyboard-labelled pose/stylisation controls and a measured certificate readout; editing a rig invalidates the published artifact.
+
+**Fixed during independent review**
+
+- Reversed quaternion components that rendered the default head upside down.
+- Unescaped rig ids (attribute injection / 500) and a camera-inside-rig path that could escape as 500 instead of 422.
+- Stale preview/export state after a rig edit.
+- Non-continuous closed contours; the spline converter now uses true centripetal knot spacing.
+- A projection-scale error that made the default head ~43 px tall in a 1000 px canvas, and a dead focal-length field.
+
+**Verified**
+
+- Backend 81 → **99 tests**, frontend 33 → **35 tests**, `npm run lint` and `npm run build` clean.
+- Kernel render p95 1.369 ms; certified endpoint p95 42.5 ms on this host (local measurement, not production hardware).
+- `docs/api.md`, `docs/product/VALIDATION.md`, `README.md` and the stale INV-8/ADR statuses in `BRAIN-BLUEPRINT.md` updated.
+
+**Unverified / deferred:** rendered-image visual check, browser interaction timing, screen-reader output, guide snapping (Mode A), critique (Mode C), Asaro shading, φ calipers, 60 FPS mannequin, rig persistence, dataset licensing review.
+
 ## 2026-12-03 — MCP server for local IDEs
 
 **Added**

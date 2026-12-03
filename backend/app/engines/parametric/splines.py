@@ -1,12 +1,13 @@
 """Centripetal Catmull–Rom → cubic Bézier conversion.
 
-The conversion is a pure function of the projected landmark chain. With the
-symmetric control handles used here, adjacent segments share equal and
-opposite tangents at every interior knot (C1 continuity).
+Local knot spacing uses the square root of chord length (α = 0.5), which
+shortens handles around sharp turns. Adjacent segments share equal tangents at
+every interior knot, including the closure of a closed chain (C1 continuity).
 """
 
 from __future__ import annotations
 
+import math
 from typing import Iterable
 
 Point = tuple[float, float]
@@ -20,6 +21,10 @@ def fmt(value: float) -> str:
     return "0" if text in {"-0", ""} else text
 
 
+def _distance(a: Point, b: Point) -> float:
+    return max(math.hypot(b[0] - a[0], b[1] - a[1]), 1e-6)
+
+
 def bezier_segments(
     points: Iterable[Point], tension: float = 0.5, closed: bool = False
 ) -> list[tuple[Point, Point, Point, Point]]:
@@ -28,14 +33,30 @@ def bezier_segments(
     if len(chain) < 2:
         return []
     if closed:
-        chain = chain + [chain[0]]
-    extended: list[Point] = [chain[0], *chain, chain[-1]]
-    scale = 1.0 / (6.0 * tension)
+        # Wrap neighbours explicitly; duplicating the endpoint alone creates a
+        # cusp at closure because the incoming and outgoing tangents disagree.
+        unique = chain[:-1] if len(chain) > 2 and chain[0] == chain[-1] else chain
+        if len(unique) < 3:
+            return []
+        extended: list[Point] = [unique[-1], *unique, unique[0], unique[1]]
+        count = len(unique)
+    else:
+        extended = [chain[0], *chain, chain[-1]]
+        count = len(chain) - 1
+
+    handle = 1.0 / (6.0 * tension)
     result: list[tuple[Point, Point, Point, Point]] = []
-    for index in range(len(chain) - 1):
+    for index in range(count):
         p0, p1, p2, p3 = extended[index : index + 4]
-        c1 = (p1[0] + (p2[0] - p0[0]) * scale, p1[1] + (p2[1] - p0[1]) * scale)
-        c2 = (p2[0] - (p3[0] - p1[0]) * scale, p2[1] - (p3[1] - p1[1]) * scale)
+        d01 = math.sqrt(_distance(p0, p1))
+        d12 = math.sqrt(_distance(p1, p2))
+        d23 = math.sqrt(_distance(p2, p3))
+        t00, t10, t20, t30 = 0.0, d01, d01 + d12, d01 + d12 + d23
+        span12 = t20 - t10
+        slope1 = ((p2[0] - p0[0]) / (t20 - t00), (p2[1] - p0[1]) / (t20 - t00))
+        slope2 = ((p3[0] - p1[0]) / (t30 - t10), (p3[1] - p1[1]) / (t30 - t10))
+        c1 = (p1[0] + slope1[0] * span12 * handle, p1[1] + slope1[1] * span12 * handle)
+        c2 = (p2[0] - slope2[0] * span12 * handle, p2[1] - slope2[1] * span12 * handle)
         result.append((p1, c1, c2, p2))
     return result
 
