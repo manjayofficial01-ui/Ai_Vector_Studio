@@ -231,5 +231,11 @@ Verify the v0.3.0 installer on a clean Windows machine and decide whether to fun
 - **Build (observed):** `package_backend.py` rebuilt both PyInstaller binaries; packaged backend answered `/health` with version `0.3.1`. `npm run electron:build -- --config.directories.output=release-0.3.1 --win nsis` produced `frontend/release-0.3.1/Ai_Vector_Studio Setup 0.3.1.exe` (145,686,523 bytes, SHA-256 `27aa37e4927b5bb49052b44e537d7f5241b090c8922322f0d125df0327534183`, unsigned). Embedded ProductVersion/FileVersion `0.3.1`; packaged backend served `/api/v1/providers` and `/` with the favicon link.
 - **Not verified:** clean-machine install, GUI launch, code signing.
 
+## GitHub publication (2026-12-04)
+
+- Committed all working-tree changes as `a724a5d` on `modernize/2026-12-04`; pushed that branch, fast-forwarded `origin/main` from `c0fea42` to `a724a5d`, and pushed tag `v0.3.1`.
+- Created the public release at `https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.1` and uploaded `Ai_Vector_Studio.Setup.0.3.1.exe` (145,686,523 bytes). GitHub reports `sha256:27aa37e4927b5bb49052b44e537d7f5241b090c8922322f0d125df0327534183`, matching the local build. The installer is unsigned; no clean-machine install or GUI launch was possible in this environment.
+- README download name and checksum were updated to the published asset.
+
 ## Exact next step (current)
-Finish the 0.3.1 installer build, record its checksum and smoke test, publish the GitHub release, then push all changes to `origin`.
+Verify the v0.3.1 installer on a clean Windows machine, including the window/taskbar icon and native menu contrast in both themes. Code signing remains unfunded/UNVERIFIED.
