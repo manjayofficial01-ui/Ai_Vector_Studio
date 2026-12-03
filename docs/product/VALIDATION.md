@@ -73,3 +73,15 @@ A source-and-token audit scored the frontend **53/100** with 26 findings (4 P0, 
 - Model-level colour fidelity after enforcement for real providers. **Observed 2026-12-02:** a live generation with `qwen/qwen3.8-omni-flash:free` was rejected with HTTP 429 `free_token_quota_exceeded` before producing output, so no real-provider certificate exists. Only the deterministic mock provider was exercised over live HTTP. Switching to a paid model would require explicit approval and was not done.
 - Whether users prefer `max` or `exact` as the default once the control is exposed; the product keeps `unlimited` as the compatibility-preserving default.
 - Exact UI rendering at 375px and 320px CSS width, optical icon centering, screen-reader output, measured 60-30-10 area distribution and a visual diff of light/dark button states. Real renders were observed at 500/768/1024/1280/1536px; the UI re-audit score remains token-derived rather than a full rendered-capture certification.
+
+## Parametric head cycle — baseline and APP-026 (2026-12-03)
+
+**Baseline observed before code:** backend suite exited 0 with 81 passing dots (`backend/.venv/Scripts/python -m pytest -q`); frontend `npm test -- --reporter=dot` reported 6 files / 33 tests passed and `npm run lint` (`tsc --noEmit`) exited 0. Branch `build/2026-12-03` created from clean `main` at `c709d0a`; the blueprint was committed alone as `2f39c6b`.
+
+**APP-026 observed:** `backend/.venv/Scripts/python -m pytest -q tests/test_parametric.py` exited 0 with 10 passing dots. The kernel smoke check emitted 4,887 bytes with digest `sha256:0e743decaa9a0ecf`, 36 landmarks and 6 splines; two renders were byte-identical; `sanitize_svg` reported no errors and returned the same bytes (fixed point); `validate_svg(..., repair=True)` reported valid.
+
+**Derived:** geometry is separated from the artifact Brain by construction — the kernel imports no transport, storage, host or clock module, and the import-boundary test enforces it. The initial emitter was *not* a sanitizer fixed point because stable ids were missing on `svg`/`title`/`desc`; explicit ids and ET-compatible self-closing spacing were added, then the fixed-point test passed.
+
+**Full suite after APP-026:** backend exited 0 with 91 passing dots (81 baseline + 10 new).
+
+**Not run:** real-provider work, UI performance p95, screen-reader checks, and the remaining APP-027/028 gates.

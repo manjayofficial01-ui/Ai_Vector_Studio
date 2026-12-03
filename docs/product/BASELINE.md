@@ -21,3 +21,10 @@ Recorded on branch `modernize/2026-12-02`, before the cycle 2 implementation. Ev
 ## Consequences for the cycle
 
 Because the baseline had no stored artifacts and no live user data to preserve, the implementation could add opt-in fields with backwards-compatible defaults (`color_mode="unlimited"`, `optimize_preset="none"`) and a forward-only SQLite migration. The post-cycle state is recorded in `VALIDATION.md` and `CHANGELOG.md`.
+
+## Parametric head cycle (2026-12-03)
+
+- **Observed starting point:** clean `main` at `c709d0a`, backend 81 tests (exit 0), frontend 33 tests / typecheck clean. No 3D, quaternion, projection or spline code existed; NumPy was used only by `fidelity.py`. No new database migration is planned for S1.
+- **Research input:** `drawing head.html` supplied a four-layer parametric head specification and `ParametricHeadRig v1.0`; `docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md` scored it and proposed a second, pure Head Geometry Brain feeding the existing artifact assurance pipeline.
+- **Constraint carried forward:** the documented non-goals exclude tracing and pen tooling. This cycle adds procedural generation only; it does not turn the studio into a tracing editor.
+- **Unknowns:** no user demand evidence, no measured render budget, no licensing decision for anthropometric datasets. S1 therefore uses constructive defaults from the specification and labels all demographic inputs as stylisation.
