@@ -34,8 +34,10 @@
   --canvas: var(--neutral-950);
   --panel: var(--neutral-900);
   --surface: var(--neutral-800);
+  --surface-hover: var(--neutral-700);
   --border-subtle: var(--neutral-800);
   --border-control: var(--neutral-600);
+  --border: var(--border-subtle);
   --ink: var(--neutral-50);
   --muted: var(--neutral-400);
   --accent: var(--primary-400);
@@ -56,8 +58,10 @@
   --canvas: var(--neutral-50);
   --panel: var(--neutral-100);
   --surface: var(--neutral-50);
+  --surface-hover: var(--neutral-200);
   --border-subtle: var(--neutral-200);
   --border-control: var(--neutral-500);
+  --border: var(--border-subtle);
   --ink: var(--neutral-950);
   --muted: var(--neutral-600);
   --accent: var(--primary-500);

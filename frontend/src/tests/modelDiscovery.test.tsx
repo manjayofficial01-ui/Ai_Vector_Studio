@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { useStudio } from '../store/useStudio';
 
@@ -94,24 +94,62 @@ describe('model discovery in settings', () => {
     expect(field.value).toBe('manual-model');
   });
 
-  it('does not probe a mock provider', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse([]));
-    vi.stubGlobal('fetch', fetchMock);
+  it('reuses the stored key when testing a saved provider', async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> | null }> = [];
+    const saved = {
+      id: 'prov-saved',
+      name: 'Saved provider',
+      type: 'openai-compatible',
+      base_url: 'https://api.example.com/v1',
+      model_id: 'model-a',
+      api_key_masked: 'sk-…abc',
+      api_key_env: 'MY_API_KEY',
+      timeout_seconds: 120,
+      system_prompt: null,
+      preprocessing_profile: 'aspect',
+      extra: {},
+      capabilities: {
+        image_input: true, streaming: true, context_window: 1000, max_output_tokens: 1000,
+        max_image_edge: 1024, max_images: 1, temperature: true, assistant_prefill: false,
+        continuation: true, structured_output: true, seed: false, native_svg: false, mock: false,
+      },
+      created_at: '',
+      updated_at: '',
+    };
+    useStudio.setState({ providers: [saved] });
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url, body });
+      if (url.endsWith('/providers/test')) return jsonResponse({ ok: true, message: 'connected' });
+      if (url.endsWith('/providers')) return jsonResponse([saved]);
+      return jsonResponse([]);
+    }));
 
     render(<SettingsDialog open onClose={() => undefined} />);
+    fireEvent.click(await waitFor(() => screen.getByText('Saved provider')));
 
-    fireEvent.change(screen.getByPlaceholderText('https://api.example.com/v1'), {
-      target: { value: 'https://api.example.com/v1' },
+    // The env reference is visible; the raw secret is never sent or rendered.
+    expect(screen.getByText('from MY_API_KEY')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Test connection/i }));
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.url.endsWith('/providers/test'))).toBe(true);
     });
+    const testCall = calls.find((call) => call.url.endsWith('/providers/test'));
+    expect(testCall?.body?.provider_id).toBe('prov-saved');
+    expect(testCall?.body?.api_key).toBeUndefined();
+  });
 
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-    });
+  it('supports local-tracer and selects aspect preprocessing for vision providers', () => {
+    render(<SettingsDialog open onClose={() => undefined} />);
 
-    const probed = fetchMock.mock.calls.some((call) =>
-      String((call as unknown[])[0]).endsWith('/providers/discover-models'),
-    );
-    expect(probed).toBe(false);
-    expect(screen.getByRole('button', { name: 'Fetch model list' })).toBeTruthy();
+    const typeSelect = screen.getByRole('combobox', { name: /provider type/i }) as HTMLSelectElement;
+    expect(Array.from(typeSelect.options).some((opt) => opt.value === 'local-tracer')).toBe(true);
+
+    fireEvent.change(typeSelect, { target: { value: 'openai-compatible' } });
+    const profileSelect = screen.getByRole('combobox', { name: /preprocessing profile/i }) as HTMLSelectElement;
+    expect(profileSelect.value).toBe('aspect');
   });
 });

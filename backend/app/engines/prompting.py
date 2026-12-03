@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.models.schemas import Capabilities, GenerationSettings
+from app.models.schemas import Capabilities, GenerationSettings, TransformMetadata
 
 SVG_GENERATION_SYSTEM_PROMPT = """You are an expert SVG reconstruction engine specializing in converting raster images into accurate, structured, editable vector graphics.
 
@@ -116,6 +116,8 @@ def build_prompts(
     capabilities: Capabilities,
     provider_system_prompt: str | None = None,
     scene_plan_text: str | None = None,
+    metadata: TransformMetadata | None = None,
+    visual_guide: str | None = None,
 ) -> PromptBundle:
     minimal = capabilities.native_svg and not settings.semantic_grouping
     temperature = (
@@ -156,11 +158,28 @@ def build_prompts(
         "Reconstruct the supplied image as one complete, self-contained SVG document. "
         + guidance
     )
+    if metadata is not None and metadata.original_width and metadata.original_height:
+        w, h = metadata.original_width, metadata.original_height
+        user += (
+            f'\n\nExact canvas requirement: set viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+            f"(aspect ratio {round(w / max(1, h), 4)}). Do NOT change the aspect ratio or pad into a square."
+        )
+        if metadata.offset_x or metadata.offset_y:
+            user += (
+                " Note: the input preview has uniform padding margins around the subject; "
+                "reconstruct ONLY the subject artwork itself inside the exact viewBox, omitting any gray padding bars."
+            )
+    if visual_guide:
+        user += "\n\nReference color & spatial layout measurements:\n" + visual_guide
     if scene_plan_text:
         user += "\n\nUse this observed scene plan where it matches the image:\n" + scene_plan_text[:4000]
     user += (
-        "\n\nReturn only the SVG document, beginning with <svg and ending with </svg>. "
-        "Do not include commentary or Markdown fences."
+        "\n\nQuality & geometry rules:\n"
+        "- Match exact pose, perspective, silhouette contours, proportions and relative positions.\n"
+        "- Overlap adjacent regions cleanly (e.g. neck under chin/collar, stems behind fruit/leaves) with zero floating gaps.\n"
+        "- Use smooth cubic Bezier curves (C/S) and layered tonal shapes/gradients; aim for rich fidelity (60-180+ paths on detailed artwork/portraits).\n"
+        "- Never emit invalid CSS filter=\"blur(...)\" attributes without a <filter id=\"...\"> definition, and never fake organic textures with repeating dot-grid <pattern>s.\n"
+        "- Return only the SVG document, beginning with <svg and ending with </svg>. Do not include commentary or Markdown fences."
     )
 
     return PromptBundle(

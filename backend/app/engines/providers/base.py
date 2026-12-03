@@ -36,6 +36,7 @@ class GenerationRequest:
     continuation: str | None = None
     seed: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    original_image_path: Path | None = None
 
 
 class BaseProvider(ABC):

@@ -5,7 +5,7 @@ type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent-hover active:bg-accent-hover border border-transparent font-bold',
-  secondary: 'bg-surface text-ink hover:bg-border-subtle border border-control font-medium',
+  secondary: 'bg-surface text-ink hover:bg-surface-hover border border-control font-medium',
   ghost: 'bg-transparent text-muted hover:text-ink hover:bg-surface border border-transparent',
   danger: 'bg-transparent text-danger hover:bg-danger hover:text-canvas border border-danger font-medium',
 };

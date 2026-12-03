@@ -24,6 +24,7 @@ export interface DesktopSaveOptions {
 export interface DesktopApi {
   info: () => Promise<DesktopInfo>;
   openImage: () => Promise<DesktopImagePayload | null>;
+  setTheme: (theme: 'dark' | 'light') => Promise<void>;
   saveText: (options: DesktopSaveOptions & { content: string }) => Promise<string | null>;
   saveBinary: (options: DesktopSaveOptions, data: Uint8Array) => Promise<string | null>;
   on: (channel: 'menu:vectorize' | 'menu:stop' | 'menu:new-project' | 'menu:open-image', callback: () => void) => () => void;

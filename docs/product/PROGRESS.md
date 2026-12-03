@@ -208,5 +208,28 @@ Rebuild the installer with both binaries, replace the release asset and checksum
 - Created the public release at `https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.0` and uploaded `Ai_Vector_Studio.Setup.0.3.0.exe` (144,114,378 bytes; GitHub reports `sha256:24c144f6e89dbca8e2b8fc8a6c60b0785c8bf2d850115e9db4775cde3d5e1895`). The installer is unsigned; no clean-machine install/launch was possible in this environment.
 - README download name was corrected to the uploaded asset name.
 
-## Exact next step (current)
+## Exact next step (previous)
 Verify the v0.3.0 installer on a clean Windows machine and decide whether to fund Mode A/C or align the two SVG serializers. No code or release action is pending.
+
+## Vector output quality fix (2026-12-04, current session)
+
+- **Mode:** `harden` / quality fix on branch `modernize/2026-12-04` (preserving uncommitted MCP IDE setup files in the working tree).
+- **Observed defect evidence:** inspected three recent user generations in `backend/data/vector-studio.db` (`gen_2bb370ece5b54512`, `gen_301836c84a4843ca`, `gen_25a447cd378e4f32`) rendered with headless Chrome alongside originals (`original.webp` 479×640, `original.jpg` 1074×1920). General VLM outputs suffered from `2048×2048` gray-127 square padding (`reference` profile), wrong `viewBox` aspect ratios (`800×800` / `800×950`), `filter="blur(...)"` strings, dot-grid `<pattern>` hacks, and ~41-path crude approximations (`pixelMae` 0.2611 / 0.3844).
+- **Built:**
+  - `backend/app/engines/tracer.py` + `LocalTracerProvider` (`type="local-tracer"`): pure NumPy/Pillow edge-preserving bilateral filter, opponent-space K-means quantization, scanline speckle absorption, half-edge contour tracing, staircase smoothing, and corner-preserving Catmull-Rom cubic Bezier fitting; seeded on startup via `bootstrap_builtin_providers()` and preferred by default in `frontend/src/App.tsx`.
+  - `aspect` preprocessing profile in `backend/app/engines/preprocessing.py` (no gray square padding), startup upgrade for bootstrapped `xkiro-env-bootstrap` providers, and spatial/palette prompt grounding (`build_visual_guide` in `scene.py`, updated `prompting.py` and `generation.py`).
+  - Frontend `SettingsDialog.tsx` and `LeftSidebar.tsx` support for `local-tracer` and `aspect` profile defaults.
+- **Observed verification:** backend **110 passed** (including 6 new tests in `tests/test_tracer.py`); frontend **36 passed**, `tsc --noEmit` clean, `vite build` clean. Headless Chrome visual renders of `tracer.py` on the two real user images measured `pixelMae` 0.0291 (portrait, 510 paths, 1.06s) and 0.0301 (botanical orange, 711 paths, 0.76s). Edge cases (1×1, solid 2-color, RGBA transparent, 256×256 random noise) all passed `sanitize_svg` and `assure`.
+- **Not verified:** live API re-generation against remote `xKiro` endpoints (not called during this fix pass to avoid quota usage).
+
+## v0.3.1 release cycle (2026-12-04, current session)
+
+- **Scope:** all working-tree changes are included — the local tracer / `aspect` profile work, MCP IDE setup presets, and today's menu-contrast, application-icon and credential fixes.
+- **Observed:** version bumped to 0.3.1 in backend, MCP server, frontend package metadata, lockfile and README badge; CHANGELOG records the cycle.
+- **Verified before packaging:** backend **113 passed**, frontend **37 passed**, `npm run lint` clean, `npm run build` clean.
+- Mock API-key fixtures and assertions were removed from the API, assurance, model-discovery and frontend settings suites; new tests cover stored-key reuse and `.env` export.
+- **Build (observed):** `package_backend.py` rebuilt both PyInstaller binaries; packaged backend answered `/health` with version `0.3.1`. `npm run electron:build -- --config.directories.output=release-0.3.1 --win nsis` produced `frontend/release-0.3.1/Ai_Vector_Studio Setup 0.3.1.exe` (145,686,523 bytes, SHA-256 `27aa37e4927b5bb49052b44e537d7f5241b090c8922322f0d125df0327534183`, unsigned). Embedded ProductVersion/FileVersion `0.3.1`; packaged backend served `/api/v1/providers` and `/` with the favicon link.
+- **Not verified:** clean-machine install, GUI launch, code signing.
+
+## Exact next step (current)
+Finish the 0.3.1 installer build, record its checksum and smoke test, publish the GitHub release, then push all changes to `origin`.

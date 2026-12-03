@@ -58,7 +58,22 @@ def test_default_pose_keeps_the_crown_above_the_chin() -> None:
     # The spec's 240 px/R default should fill a useful part of a 1000px canvas.
     assert 300 < projected["MEN"][1] - projected["VTX"][1] < 900
     assert euler_to_quaternion(0, 0, 0) == pytest.approx((1.0, 0.0, 0.0, 0.0))
-    assert euler_to_quaternion(90, 0, 0) == pytest.approx((math.cos(math.pi / 4), math.sin(math.pi / 4), 0.0, 0.0))
+    # Yaw rotates around +Y; pitch rotates around +X.
+    assert euler_to_quaternion(90, 0, 0) == pytest.approx((math.cos(math.pi / 4), 0.0, math.sin(math.pi / 4), 0.0))
+    assert euler_to_quaternion(0, 90, 0) == pytest.approx((math.cos(math.pi / 4), math.sin(math.pi / 4), 0.0, 0.0))
+
+
+def test_fixed_point_holds_across_poses_and_symmetric_mirror() -> None:
+    for yaw, pitch, jaw in ((0.0, 0.0, 0.0), (-28.0, -6.0, 0.0), (75.0, 10.0, 20.0)):
+        rig = default_rig()
+        rig.pose.eulerDeg.yaw = yaw
+        rig.pose.eulerDeg.pitch = pitch
+        rig.loomisScaffold.jawDropDeg = jaw
+        rig.reillySplines[0].symmetricMirror = True
+        svg = render_head(rig).svg
+        checked = sanitize_svg(svg)
+        assert checked.errors == []
+        assert checked.svg == svg
 
 
 def test_focal_length_changes_projection() -> None:

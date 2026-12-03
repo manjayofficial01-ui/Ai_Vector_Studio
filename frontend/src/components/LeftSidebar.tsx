@@ -339,6 +339,11 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
               <Sparkles size={16} strokeWidth={1.75} /> Mock provider — deterministic, not AI
             </p>
           )}
+          {active?.type === 'local-tracer' && (
+            <p className="flex items-center gap-2 text-micro text-accent">
+              <Sparkles size={16} strokeWidth={1.75} /> Built-in smooth cubic-Bézier tracer
+            </p>
+          )}
 
           {errorMessage && <p className="text-caption text-danger">{errorMessage}</p>}
           {warnings.slice(-2).map((warning, index) => (

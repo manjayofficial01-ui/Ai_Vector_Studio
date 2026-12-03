@@ -55,8 +55,22 @@ def bezier_segments(
         span12 = t20 - t10
         slope1 = ((p2[0] - p0[0]) / (t20 - t00), (p2[1] - p0[1]) / (t20 - t00))
         slope2 = ((p3[0] - p1[0]) / (t30 - t10), (p3[1] - p1[1]) / (t30 - t10))
-        c1 = (p1[0] + slope1[0] * span12 * handle, p1[1] + slope1[1] * span12 * handle)
-        c2 = (p2[0] - slope2[0] * span12 * handle, p2[1] - slope2[1] * span12 * handle)
+        dx1, dy1 = slope1[0] * span12 * handle, slope1[1] * span12 * handle
+        dx2, dy2 = slope2[0] * span12 * handle, slope2[1] * span12 * handle
+        # Clamp handle magnitude along the same tangent direction so uneven knot
+        # spacing never causes overshoots or loops while preserving C1 continuity.
+        chord = _distance(p1, p2)
+        max_arm = chord * 0.45
+        len1 = math.hypot(dx1, dy1)
+        if len1 > max_arm:
+            scale1 = max_arm / len1
+            dx1, dy1 = dx1 * scale1, dy1 * scale1
+        len2 = math.hypot(dx2, dy2)
+        if len2 > max_arm:
+            scale2 = max_arm / len2
+            dx2, dy2 = dx2 * scale2, dy2 * scale2
+        c1 = (p1[0] + dx1, p1[1] + dy1)
+        c2 = (p2[0] - dx2, p2[1] - dy2)
         result.append((p1, c1, c2, p2))
     return result
 

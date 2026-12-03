@@ -2,18 +2,21 @@ import { useRef, useState } from 'react';
 import {
   Grid2X2,
   Hand,
+  Image as ImageIcon,
   Maximize2,
   Minus,
   Plus,
   RotateCcw,
   Scan,
+  Skull,
+  SlidersHorizontal,
   SquareDashed,
 } from 'lucide-react';
-import { IconButton } from './ui';
+import { Button, EmptyState, IconButton } from './ui';
+import { HeadQuickBar } from './HeadQuickBar';
 import { useStudio } from '../store/useStudio';
+import { useHeadController } from '../hooks/useHeadController';
 import { svgToDataUrl } from '../engines/export';
-import { EmptyState } from './ui';
-import { Image as ImageIcon } from 'lucide-react';
 
 export function PreviewPane() {
   const {
@@ -29,10 +32,31 @@ export function PreviewPane() {
     splitView,
     status,
   } = useStudio();
+  const { headRig, busy: headBusy, ensureRig, renderRig } = useHeadController();
   const [panMode, setPanMode] = useState(false);
+  const [headBarOpen, setHeadBarOpen] = useState(false);
   const dragging = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const source = finalSvg || previewSvg;
+
+  const renderHeadHere = async () => {
+    setHeadBarOpen(true);
+    await renderRig();
+  };
+
+  const toggleHeadBar = async () => {
+    if (!headBarOpen) {
+      await ensureRig();
+    }
+    setHeadBarOpen((open) => !open);
+  };
+
+  const updateHeadAndRender = (mutate: (rig: NonNullable<typeof headRig>) => NonNullable<typeof headRig>) => {
+    if (!headRig) return;
+    const next = mutate(headRig);
+    useStudio.getState().setHeadRig(next);
+    void renderRig(next, { silent: true });
+  };
 
   const onPointerDown = (event: React.PointerEvent) => {
     if (!panMode && event.button !== 1) return;
@@ -49,16 +73,6 @@ export function PreviewPane() {
   const onPointerUp = () => {
     dragging.current = null;
   };
-
-  if (!source && !imagePreviewUrl) {
-    return (
-      <EmptyState
-        icon={<ImageIcon size={24} strokeWidth={1.75} />}
-        title="Nothing to preview yet"
-        body="Upload an image and run Vectorize. The artwork appears here progressively as the model generates SVG."
-      />
-    );
-  }
 
   const artwork = source ? (
     <div
@@ -96,29 +110,80 @@ export function PreviewPane() {
         >
           <Maximize2 size={16} strokeWidth={1.75} />
         </IconButton>
+        <div className="mx-1 h-4 w-px bg-border" />
+        <Button
+          size="sm"
+          icon={<Skull size={16} strokeWidth={1.75} />}
+          onClick={() => void renderHeadHere()}
+          disabled={headBusy}
+        >
+          {headBusy ? 'Rendering…' : 'Render head'}
+        </Button>
+        <IconButton label="Head pose controls" active={headBarOpen} onClick={() => void toggleHeadBar()}>
+          <SlidersHorizontal size={16} strokeWidth={1.75} />
+        </IconButton>
         <span className="ml-auto text-micro text-muted">
           {status === 'generating' ? 'live preview · sanitized' : source ? 'final document' : ''}
         </span>
       </div>
 
-      <div
-        ref={canvasRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        className={`relative flex min-h-0 flex-1 overflow-hidden bg-canvas ${showCheckerboard ? 'vs-checker' : ''} ${panMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
-      >
-        {splitView === 'source-result' && imagePreviewUrl ? (
-          <div className="grid h-full w-full grid-cols-2 divide-x divide-border">
-            <div className="flex items-center justify-center p-4">
-              <img src={imagePreviewUrl} alt="Original reference" className="max-h-full max-w-full object-contain" />
+      {headBarOpen && headRig && (
+        <HeadQuickBar
+          headRig={headRig}
+          busy={headBusy}
+          onPose={(changes) =>
+            updateHeadAndRender((rig) => ({
+              ...rig,
+              pose: { ...rig.pose, eulerDeg: { ...rig.pose.eulerDeg, ...changes } },
+            }))
+          }
+          onJaw={(jawDropDeg) =>
+            updateHeadAndRender((rig) => ({
+              ...rig,
+              loomisScaffold: { ...rig.loomisScaffold, jawDropDeg },
+            }))
+          }
+          onPreset={(preset) =>
+            updateHeadAndRender((rig) => ({
+              ...rig,
+              proportions: { ...rig.proportions, preset },
+            }))
+          }
+          onRender={() => void renderRig()}
+        />
+      )}
+
+      {!source && !imagePreviewUrl ? (
+        <EmptyState
+          icon={<ImageIcon size={24} strokeWidth={1.75} />}
+          title="Nothing to preview yet"
+          body="Upload an image and run Vectorize, or render the parametric head directly on this canvas."
+          action={
+            <Button variant="primary" icon={<Skull size={16} strokeWidth={1.75} />} onClick={() => void renderHeadHere()} disabled={headBusy}>
+              {headBusy ? 'Rendering…' : 'Render parametric head'}
+            </Button>
+          }
+        />
+      ) : (
+        <div
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          className={`relative flex min-h-0 flex-1 overflow-hidden bg-canvas ${showCheckerboard ? 'vs-checker' : ''} ${panMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        >
+          {splitView === 'source-result' && imagePreviewUrl ? (
+            <div className="grid h-full w-full grid-cols-2 divide-x divide-border">
+              <div className="flex items-center justify-center p-4">
+                <img src={imagePreviewUrl} alt="Original reference" className="max-h-full max-w-full object-contain" />
+              </div>
+              <div>{artwork}</div>
             </div>
-            <div>{artwork}</div>
-          </div>
-        ) : (
-          artwork
-        )}
-      </div>
+          ) : (
+            artwork
+          )}
+        </div>
+      )}
     </div>
   );
 }

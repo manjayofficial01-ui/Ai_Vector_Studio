@@ -183,11 +183,15 @@ def apply_morphs(rig: HeadRig) -> dict[str, Vec]:
 
 
 def euler_to_quaternion(yaw: float, pitch: float, roll: float) -> tuple[float, float, float, float]:
-    """Intrinsic R = Rz(roll) * Ry(yaw) * Rx(pitch), returned as (w, x, y, z)."""
+    """Intrinsic R = Rz(roll) * Ry(yaw) * Rx(pitch), returned as (w, x, y, z).
+
+    +Y is up (yaw turns left/right around Y), +X is right (pitch nods around X),
+    +Z is forward (roll tilts around Z).
+    """
     y, p, r = (math.radians(value) * 0.5 for value in (yaw, pitch, roll))
     # (w, x, y, z) order: the cosine is always the scalar component.
-    qx = (math.cos(y), math.sin(y), 0.0, 0.0)
-    qy = (math.cos(p), 0.0, math.sin(p), 0.0)
+    qx = (math.cos(p), math.sin(p), 0.0, 0.0)
+    qy = (math.cos(y), 0.0, math.sin(y), 0.0)
     qz = (math.cos(r), 0.0, 0.0, math.sin(r))
     # q = qz * qy * qx
     def mul(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
@@ -207,17 +211,20 @@ def euler_to_quaternion(yaw: float, pitch: float, roll: float) -> tuple[float, f
     return w / norm, x / norm, yq / norm, z / norm
 
 
-def project(points: dict[str, Vec], rig: HeadRig) -> dict[str, tuple[float, float]]:
-    """Pinhole or orthographic projection into SVG viewport coordinates."""
-    q = euler_to_quaternion(
+def _rotation_matrix(rig: HeadRig) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    w, x, yq, z = euler_to_quaternion(
         rig.pose.eulerDeg.yaw, rig.pose.eulerDeg.pitch, rig.pose.eulerDeg.roll
     )
-    w, x, yq, z = q
-    rotation = (
+    return (
         (1 - 2 * (yq * yq + z * z), 2 * (x * yq - w * z), 2 * (x * z + w * yq)),
         (2 * (x * yq + w * z), 1 - 2 * (x * x + z * z), 2 * (yq * z - w * x)),
         (2 * (x * z - w * yq), 2 * (yq * z + w * x), 1 - 2 * (x * x + yq * yq)),
     )
+
+
+def project_3d(points: dict[str, Vec], rig: HeadRig) -> tuple[dict[str, tuple[float, float]], dict[str, Vec]]:
+    """Project 3D landmarks and return both 2D viewport coords and rotated camera-space coords."""
+    rotation = _rotation_matrix(rig)
     camera = rig.camera
     viewport = camera.viewport
     # 85 mm is the reference lens. The viewport's scale is pixels per R at the
@@ -228,6 +235,7 @@ def project(points: dict[str, Vec], rig: HeadRig) -> dict[str, tuple[float, floa
     distance = camera.distanceOverRadius * rig.loomisScaffold.sphereRadiusR
     perspective = camera.projectionMode == "perspective"
     projected: dict[str, tuple[float, float]] = {}
+    cam_coords: dict[str, Vec] = {}
     for name, (px, py, pz) in points.items():
         cx = sum(row[0] * value for row, value in zip(rotation, (px, py, pz)))
         cy = sum(row[1] * value for row, value in zip(rotation, (px, py, pz)))
@@ -244,10 +252,57 @@ def project(points: dict[str, Vec], rig: HeadRig) -> dict[str, tuple[float, floa
         if not (math.isfinite(u) and math.isfinite(v)):
             raise GeometryError(f"non-finite projection for {name}")
         projected[name] = (u, v)
+        cam_coords[name] = (cx, cy, cz)
+    return projected, cam_coords
+
+
+def project(points: dict[str, Vec], rig: HeadRig) -> dict[str, tuple[float, float]]:
+    """Pinhole or orthographic projection into SVG viewport coordinates."""
+    projected, _ = project_3d(points, rig)
     return projected
 
 
+def project_point_list(pts: list[Vec], rig: HeadRig) -> tuple[list[tuple[float, float]], list[Vec]]:
+    """Project an ordered list of 3D points through the rig's active camera."""
+    mapping = {f"p{i}": pt for i, pt in enumerate(pts)}
+    proj, cam = project_3d(mapping, rig)
+    return [proj[f"p{i}"] for i in range(len(pts))], [cam[f"p{i}"] for i in range(len(pts))]
+
+
+def cranium_limb_points(rig: HeadRig, steps: int = 32) -> list[Vec]:
+    """Sample the view-aligned 3D cranial ellipsoid limb matching the R=1 Loomis sphere."""
+    rotation = _rotation_matrix(rig)
+    # project_3d multiplies by columns of `rotation` (R^T), so camera right & up
+    # axes in head space are column 0 and column 1 of `rotation`.
+    ux, uy, uz = rotation[0][0], rotation[1][0], rotation[2][0]
+    wx, wy, wz = rotation[0][1], rotation[1][1], rotation[2][1]
+
+    r_base = rig.loomisScaffold.sphereRadiusR
+    cranial = max(-0.25, min(0.35, rig.demographicMorphs.anthropometry.cephalicIndex / 0.79 - 1.0))
+    rx = r_base * (1.0 + 0.3 * cranial)
+    ry = r_base * rig.proportions.styleMultipliers.craniumScale
+    rz = r_base
+    side_x = rig.loomisScaffold.sideSliceOffsetX * (1.0 + 0.3 * cranial)
+
+    out: list[Vec] = []
+    for i in range(steps):
+        theta = 2.0 * math.pi * i / steps
+        c, s = math.cos(theta), math.sin(theta)
+        dx = c * ux + s * wx
+        dy = c * uy + s * wy
+        dz = c * uz + s * wz
+        # Flatten gently at the Loomis temporal side planes while keeping the upper dome round.
+        px = dx * rx
+        if abs(px) > side_x and dy < 0.55:
+            px = math.copysign(side_x + (abs(px) - side_x) * 0.15, px)
+        py = dy * ry
+        pz = dz * rz
+        out.append((px, py, pz))
+    return out
+
+
 __all__ = [
-    "GeometryError", "apply_morphs", "canonical_landmarks", "default_chains",
-    "default_rig", "euler_to_quaternion", "landmark_map", "project",
+    "GeometryError", "apply_morphs", "canonical_landmarks", "cranium_limb_points",
+    "default_chains", "default_rig", "euler_to_quaternion", "landmark_map",
+    "project", "project_3d", "project_point_list",
 ]

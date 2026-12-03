@@ -55,6 +55,21 @@ def test_unknown_protocol_version_falls_back() -> None:
     assert response["result"]["protocolVersion"] == mcp.PROTOCOL_VERSION
 
 
+def test_middle_protocol_version_is_supported() -> None:
+    server, _ = _server()
+    response = _result(server, "initialize", {"protocolVersion": "2025-03-26"})
+    assert response["result"]["protocolVersion"] == "2025-03-26"
+    assert response["result"]["serverInfo"]["version"] == mcp.SERVER_VERSION
+
+
+def test_capability_probes_return_empty_collections() -> None:
+    server, _ = _server()
+    assert _result(server, "resources/list")["result"] == {"resources": []}
+    assert _result(server, "prompts/list")["result"] == {"prompts": []}
+    assert _result(server, "logging/setLevel", {"level": "info"})["result"] == {}
+    assert server.handle({"jsonrpc": "2.0", "method": "notifications/cancelled"}) is None
+
+
 def test_tools_list_is_complete_and_well_formed() -> None:
     server, _ = _server()
     tools = _result(server, "tools/list")["result"]["tools"]

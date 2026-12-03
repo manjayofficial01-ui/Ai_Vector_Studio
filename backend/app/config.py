@@ -62,6 +62,22 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
+def load_env_references() -> None:
+    """Make .env-backed credentials visible to ``api_key_env`` providers.
+
+    pydantic-settings reads the .env file into ``settings`` but does not export
+    those values into ``os.environ``. Provider adapters resolve ``api_key_env``
+    with ``os.getenv``, so bootstrap-seeded providers (for example xKiro) would
+    otherwise be configured but unable to authenticate. Exporting the secret
+    here keeps it server-side; it is never serialized or logged.
+    """
+    if settings.xkiro_api_key and not os.getenv("XKIRO_API_KEY"):
+        os.environ["XKIRO_API_KEY"] = settings.xkiro_api_key
+
+
+load_env_references()
+
+
 def ensure_directories() -> None:
     settings.images_dir.mkdir(parents=True, exist_ok=True)
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)

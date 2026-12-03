@@ -86,3 +86,46 @@ async def provider_plan(
 
 def plan_to_text(plan: ScenePlan) -> str:
     return json.dumps(plan.model_dump(), ensure_ascii=False)
+
+
+def build_visual_guide(path: Any, metadata: TransformMetadata | None = None) -> str:
+    """Compute a concise spatial palette & layout guide for VLM coordinate grounding."""
+    with Image.open(path) as image:
+        rgb = image.convert("RGB")
+        orig_w, orig_h = rgb.size
+        thumb = rgb.copy()
+        thumb.thumbnail((160, 160), Image.Resampling.BILINEAR)
+
+        quantized = thumb.quantize(colors=8, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        pal = quantized.getpalette() or []
+        counts = sorted(quantized.getcolors() or [], reverse=True)
+        total = max(1, sum(c for c, _ in counts))
+        palette_desc = [
+            f"#{pal[idx * 3]:02x}{pal[idx * 3 + 1]:02x}{pal[idx * 3 + 2]:02x} ({round(c * 100 / total)}%)"
+            for c, idx in counts[:8]
+            if idx * 3 + 2 < len(pal)
+        ]
+
+        # 4x4 spatial dominant color grid so the VLM aligns shapes to exact canvas zones.
+        tw, th = thumb.size
+        grid_rows: list[str] = []
+        for gy in range(4):
+            y0, y1 = (gy * th) // 4, max(1, ((gy + 1) * th) // 4)
+            cells: list[str] = []
+            for gx in range(4):
+                x0, x1 = (gx * tw) // 4, max(1, ((gx + 1) * tw) // 4)
+                cell = thumb.crop((x0, y0, max(x0 + 1, x1), max(y0 + 1, y1)))
+                stat = ImageStat.Stat(cell)
+                r, g, b = (int(round(v)) for v in stat.mean[:3])
+                cells.append(f"#{r:02x}{g:02x}{b:02x}")
+            grid_rows.append(" | ".join(cells))
+
+    w = metadata.original_width if metadata and metadata.original_width else orig_w
+    h = metadata.original_height if metadata and metadata.original_height else orig_h
+    ratio = round(w / max(1, h), 4)
+    return (
+        f"Canvas: exact viewBox=\"0 0 {w} {h}\" (width={w}, height={h}, aspect_ratio={ratio}).\n"
+        f"Dominant colors: {', '.join(palette_desc)}.\n"
+        "4x4 spatial mean colors (top-to-bottom, left-to-right):\n"
+        + "\n".join(f"  Row {i + 1}: {row}" for i, row in enumerate(grid_rows))
+    )

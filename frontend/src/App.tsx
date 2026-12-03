@@ -107,6 +107,7 @@ export default function App() {
     setTab,
     splitView,
     setSplitView,
+    theme,
     status,
     setStatus,
     notify,
@@ -128,7 +129,13 @@ export default function App() {
         const next = useStudio.getState();
         next.setProviders(providers);
         if (projects.length) next.setProject(projects[0]);
-        if (!next.providerId && providers.length) next.setProviderId(providers[0].id);
+        if (!next.providerId && providers.length) {
+          const preferred =
+            providers.find((item) => item.type === 'local-tracer') ??
+            providers.find((item) => !item.capabilities.mock) ??
+            providers[0];
+          next.setProviderId(preferred.id);
+        }
       })
       .catch((error) => notify('error', `Initialization failed: ${(error as Error).message}`));
     return () => subscription.current?.();
@@ -137,6 +144,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('vector-studio-theme', useStudio.getState().theme);
   }, []);
+
+  useEffect(() => {
+    if (isDesktop()) void window.desktopApi?.setTheme?.(theme);
+  }, [theme]);
 
   const ensureProject = useCallback(async () => {
     const current = useStudio.getState().project;
@@ -355,7 +366,7 @@ export default function App() {
                 aria-selected={tab === value}
                 aria-label={label}
                 className={`flex h-8 items-center gap-2 rounded-sm px-2 text-dense transition-colors sm:px-3 ${
-                  tab === value ? 'bg-surface text-ink' : 'text-muted hover:text-ink'
+                  tab === value ? 'bg-surface text-ink' : 'text-muted hover:bg-surface-hover hover:text-ink'
                 }`}
               >
                 {icon}

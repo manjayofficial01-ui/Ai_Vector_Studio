@@ -16,12 +16,16 @@ from app.api.v1 import router
 from app.config import settings
 from app.core.errors import AppError, app_error_handler
 from app.db.database import init_db
-from app.engines.providers.bootstrap import bootstrap_xkiro_providers
+from app.engines.providers.bootstrap import bootstrap_builtin_providers, bootstrap_xkiro_providers
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await init_db()
+    try:
+        await bootstrap_builtin_providers()
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Built-in provider bootstrap failed: %s", exc)
     try:
         await bootstrap_xkiro_providers()
     except Exception as exc:
@@ -61,7 +65,7 @@ async def public_config() -> dict[str, object]:
         "maxPixels": settings.max_pixels,
         "previewIntervalMs": settings.preview_interval_ms,
         "maxTakes": settings.max_generation_takes,
-        "providerTypes": ["mock", "openai-compatible", "native-svg", "custom-rest"],
+        "providerTypes": ["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"],
     }
 
 

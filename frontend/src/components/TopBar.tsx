@@ -190,7 +190,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
                   autoFocus={index === 0}
                   type="button"
                   onClick={() => void runExport(kind)}
-                  className="flex h-8 w-full items-center rounded-sm px-2 text-left text-dense text-ink hover:bg-border"
+                  className="flex h-8 w-full items-center rounded-sm px-2 text-left text-dense text-ink hover:bg-surface-hover"
                 >
                   {label}
                 </button>

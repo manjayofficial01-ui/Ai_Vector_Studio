@@ -32,14 +32,14 @@ class Capabilities(BaseModel):
 
 class ProviderBase(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    type: Literal["mock", "openai-compatible", "native-svg", "custom-rest"]
+    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"]
     base_url: str | None = None
     model_id: str = ""
     api_key: str | None = Field(default=None, repr=False)
     api_key_env: str | None = None
     timeout_seconds: float | None = None
     system_prompt: str | None = None
-    preprocessing_profile: Literal["reference", "square", "preserve-alpha", "custom"] = "reference"
+    preprocessing_profile: Literal["aspect", "reference", "square", "preserve-alpha", "custom"] = "reference"
     extra: dict[str, Any] = Field(default_factory=dict)
     capabilities: Capabilities | None = None
 
@@ -50,14 +50,14 @@ class ProviderCreate(ProviderBase):
 
 class ProviderUpdate(BaseModel):
     name: str | None = None
-    type: Literal["mock", "openai-compatible", "native-svg", "custom-rest"] | None = None
+    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"] | None = None
     base_url: str | None = None
     model_id: str | None = None
     api_key: str | None = Field(default=None, repr=False)
     api_key_env: str | None = None
     timeout_seconds: float | None = None
     system_prompt: str | None = None
-    preprocessing_profile: Literal["reference", "square", "preserve-alpha", "custom"] | None = None
+    preprocessing_profile: Literal["aspect", "reference", "square", "preserve-alpha", "custom"] | None = None
     extra: dict[str, Any] | None = None
     capabilities: Capabilities | None = None
 
@@ -87,13 +87,16 @@ class ModelInfo(BaseModel):
 
 
 class ProviderTestRequest(BaseModel):
-    type: Literal["mock", "openai-compatible", "native-svg", "custom-rest"]
+    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"]
     base_url: str | None = None
     model_id: str = ""
     api_key: str | None = Field(default=None, repr=False)
     api_key_env: str | None = None
     timeout_seconds: float | None = None
     extra: dict[str, Any] = Field(default_factory=dict)
+    # When testing an existing provider the key stays on the server, so the
+    # browser sends the id instead of the credential.
+    provider_id: str | None = None
 
 
 class ProviderTestResult(BaseModel):
@@ -106,7 +109,7 @@ class ProviderTestResult(BaseModel):
 class ModelDiscoveryRequest(BaseModel):
     """Probe a provider base URL for the models it advertises."""
 
-    type: Literal["mock", "openai-compatible", "native-svg", "custom-rest"] = "openai-compatible"
+    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"] = "openai-compatible"
     base_url: str | None = None
     api_key: str | None = Field(default=None, repr=False)
     api_key_env: str | None = None

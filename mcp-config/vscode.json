@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ai-vector-studio": {
+      "command": "D:\\000000 Lab\\Unlimited Vector\\backend\\.venv\\Scripts\\python.exe",
+      "args": [
+        "D:\\000000 Lab\\Unlimited Vector\\backend\\mcp_server.py"
+      ],
+      "env": {}
+    }
+  }
+}

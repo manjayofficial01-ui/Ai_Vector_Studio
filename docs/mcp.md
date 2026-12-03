@@ -82,8 +82,15 @@ This is the default per-user location (NSIS `perMachine=false`). Expand `%LOCALA
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 | VS Code + MCP extension | `.vscode/mcp.json` or user settings |
 | WorkBuddy | `~/.workbuddy-ai/mcp.json` under `mcpServers` |
+| ZCode | `~/.zcode/cli/config.json` or `<project>/.zcode/config.json` under `mcp.servers`; also `~/.agents/mcp.json` under `mcpServers` |
+| Qoder | `~/.mcp.json` under `mcpServers` |
+| Google Antigravity | `~/.gemini/antigravity/mcp_config.json` or `<project>/.mcp.json` |
+| MiniMax Code / AutoClaw | Project `.mcp.json`, or the path shown in the client's MCP settings |
 
-The object under `mcpServers` is identical in every case.
+The object under `mcpServers` is identical in every case, except ZCode's
+`.zcode/config.json`, which nests it under `mcp.servers`. For automatic merges
+with backups, run `python configure_mcp.py --install <ide>` from `backend/`;
+see [docs/mcp-ide-setup.md](mcp-ide-setup.md) for the full preset list.
 
 ## Behaviour and options
 
@@ -117,7 +124,8 @@ The assistant will call `list_providers` → `vectorize_image` → `export_svg`.
 
 ## Verification performed
 
-- 11 protocol/tool tests (`backend/tests/test_mcp_server.py`) covering `initialize`, version negotiation, `tools/list`, notifications, `ping`, tool errors as `isError` content, the full vectorise pipeline, export-to-file and a line-delimited session with a malformed line.
+- 14 protocol/tool tests (`backend/tests/test_mcp_server.py`) covering `initialize`, version negotiation (`2024-11-05`, `2025-03-26`, `2025-06-18`), capability probes, `tools/list`, notifications, `ping`, tool errors as `isError` content, the full vectorise pipeline, export-to-file and a line-delimited session with a malformed line.
+- 3 config-generator tests (`backend/tests/test_configure_mcp.py`) covering the canonical document, merge-with-backup idempotency and ZCode's nested `mcp.servers` key.
 - Live stdio probe against a running backend: `initialize` → `2024-11-05` / `ai-vector-studio 0.2.0`, `tools/list` → 6 tools, `list_providers` returned both mock providers.
 - Cold-start probe with no `VECTOR_STUDIO_URL`: the server spawned a backend on a free port, waited for `/health`, then served `list_providers`, and terminated the child on exit.
 

@@ -86,7 +86,16 @@ async def provider_types_route() -> list[str]:
 
 @router.post("/providers/test", response_model=ProviderTestResult)
 async def test_provider(payload: ProviderTestRequest) -> ProviderTestResult:
-    provider = create_provider(payload.model_dump())
+    data = payload.model_dump()
+    # The settings form intentionally blanks the key field when editing so the
+    # credential never round-trips through the browser. Reuse the saved key (or
+    # its environment reference) so "Test connection" works for stored keys.
+    if payload.provider_id and not payload.api_key and not payload.api_key_env:
+        current = await repo.get_provider(payload.provider_id)
+        if current is not None:
+            data["api_key"] = current.get("api_key")
+            data["api_key_env"] = current.get("api_key_env")
+    provider = create_provider(data)
     return await provider.test_connection()
 
 
@@ -113,7 +122,7 @@ async def list_providers() -> list[dict[str, Any]]:
 async def add_provider(payload: ProviderCreate) -> dict[str, Any]:
     data = payload.model_dump(mode="json")
     adapter = create_provider(data)
-    if data["type"] != "mock":
+    if data["type"] not in {"mock", "local-tracer"}:
         adapter.validate_url()
     if not data.get("capabilities"):
         data["capabilities"] = adapter.capabilities().model_dump(mode="json")
@@ -130,7 +139,7 @@ async def edit_provider(provider_id: str, payload: ProviderUpdate) -> dict[str, 
         raise NotFoundError("Provider not found")
     merged = {**current, **changes}
     adapter = create_provider(merged)
-    if merged["type"] != "mock":
+    if merged["type"] not in {"mock", "local-tracer"}:
         adapter.validate_url()
     if not merged.get("capabilities"):
         changes["capabilities"] = adapter.capabilities().model_dump(mode="json")

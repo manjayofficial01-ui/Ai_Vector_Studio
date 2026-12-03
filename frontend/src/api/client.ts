@@ -58,7 +58,8 @@ export const api = {
   listProviders: () => request<Provider[]>('/providers'),
   createProvider: (body: Partial<Provider> & { name: string; type: string }) =>
     request<Provider>('/providers', { method: 'POST', body: JSON.stringify(body) }),
-  updateProvider: (id: string, body: Partial<Provider>) =>
+  // The raw key is only ever written, never returned to the browser.
+  updateProvider: (id: string, body: Partial<Provider> & { api_key?: string }) =>
     request<Provider>(`/providers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteProvider: (id: string) => request<{ deleted: boolean }>(`/providers/${id}`, { method: 'DELETE' }),
   discoverModels: (body: Record<string, unknown>) =>

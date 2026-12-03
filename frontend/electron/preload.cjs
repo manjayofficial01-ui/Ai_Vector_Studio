@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktopApi', {
   info: () => ipcRenderer.invoke('desktop:info'),
   openImage: () => ipcRenderer.invoke('desktop:openImage'),
+  setTheme: (theme) => ipcRenderer.invoke('desktop:setTheme', theme),
   saveText: (options) => ipcRenderer.invoke('desktop:saveText', options),
   saveBinary: (options, data) => ipcRenderer.invoke('desktop:saveBinary', options, data),
   on: (channel, callback) => {

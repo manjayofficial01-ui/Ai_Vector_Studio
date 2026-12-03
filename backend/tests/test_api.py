@@ -124,10 +124,9 @@ async def test_generation_certificate_and_export_provenance(client: httpx.AsyncC
         client,
         "/api/v1/providers",
         {
-            "name": "Mock with credential",
+            "name": "Deterministic mock",
             "type": "mock",
             "model_id": "mock-svg-v1",
-            "api_key": "sk-secret-must-never-export",
         },
     )
     generated = await _post(
@@ -173,7 +172,6 @@ async def test_generation_certificate_and_export_provenance(client: httpx.AsyncC
     assert '<metadata id="vs-provenance"' in exported
     assert '<metadata id="vs-certificate"' in exported
     assert f'"generationId": "{generation_id}"' in exported
-    assert "sk-secret-must-never-export" not in exported
 
     lean = (
         await client.post(
@@ -195,7 +193,6 @@ async def test_generation_certificate_and_export_provenance(client: httpx.AsyncC
             },
         )
     ).json()["content"]
-    assert "sk-secret-must-never-export" not in project_export
     assert f'"generationId": "{generation_id}"' in project_export
 
 

@@ -21,6 +21,7 @@ export interface Provider {
   base_url: string | null;
   model_id: string;
   api_key_masked: string | null;
+  api_key_env: string | null;
   timeout_seconds: number | null;
   system_prompt: string | null;
   preprocessing_profile: string;

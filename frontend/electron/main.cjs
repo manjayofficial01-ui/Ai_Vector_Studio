@@ -1,17 +1,30 @@
 /* Electron main process — owns the window, native menu and backend lifecycle. */
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 
+const APP_ID = 'com.manjayofficial01.ai-vector-studio';
 app.setName('Ai_Vector_Studio');
+// Windows groups taskbar icons by AppUserModelID; without this the app can
+// show the generic Electron icon even when the window icon is set.
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 const DEV_URL = process.env.VECTOR_STUDIO_DEV_URL || 'http://127.0.0.1:5173';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BACKEND_LOG_LIMIT = 200;
+
+// The icon lives in frontend/assets. In packaged builds it is copied to
+// process.resourcesPath/assets by electron-builder's extraResources entry.
+function appIcon() {
+  const assets = app.isPackaged
+    ? path.join(process.resourcesPath, 'assets')
+    : path.join(REPO_ROOT, 'frontend', 'assets');
+  return path.join(assets, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+}
 
 // MIME types the backend ingests, keyed by file extension. The backend still
 // validates by magic bytes; this only labels the file for the browser.
@@ -290,6 +303,12 @@ function buildMenu() {
 }
 
 function registerIpc() {
+  // Native menus are OS-rendered. Keep their colors in step with the app theme
+  // so a dark app cannot show a light menu (or the reverse).
+  ipcMain.handle('desktop:setTheme', (_event, theme) => {
+    nativeTheme.themeSource = theme === 'light' || theme === 'dark' ? theme : 'system';
+  });
+
   ipcMain.handle('desktop:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
@@ -357,6 +376,7 @@ function createWindow() {
     minHeight: 640,
     show: false,
     title: 'Ai_Vector_Studio',
+    icon: appIcon(),
     backgroundColor: '#0B0D10',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

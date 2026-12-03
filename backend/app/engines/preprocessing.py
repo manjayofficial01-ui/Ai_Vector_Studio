@@ -20,22 +20,32 @@ from app.engines.ingestion import IngestedImage
 from app.models.schemas import TransformMetadata
 
 PROFILES: dict[str, dict[str, object]] = {
+    "aspect": {
+        "size": 1536,
+        "padding": (255, 255, 255),
+        "flatten_alpha": True,
+        "fit_aspect": True,
+        "label": "Aspect fit ≤1536px / no pad",
+    },
     "reference": {
         "size": 2048,
         "padding": (127, 127, 127),
         "flatten_alpha": True,
+        "fit_aspect": False,
         "label": "Reference 2048² / gray pad",
     },
     "square": {
         "size": 1024,
         "padding": (255, 255, 255),
         "flatten_alpha": True,
+        "fit_aspect": False,
         "label": "Square 1024² / white pad",
     },
     "preserve-alpha": {
         "size": 1536,
         "padding": (0, 0, 0, 0),
         "flatten_alpha": False,
+        "fit_aspect": False,
         "label": "Alpha preserved 1536²",
     },
 }
@@ -79,36 +89,50 @@ def preprocess_image(
 ) -> PreprocessResult:
     profile = resolve_profile(profile_name, overrides)
     size = int(profile["size"])
+    fit_aspect = bool(profile.get("fit_aspect", False))
     target = (size, size)
 
     with Image.open(io.BytesIO(image.data)) as raw:
         oriented = ImageOps.exif_transpose(raw)
         oriented.load()
+        orig_w, orig_h = oriented.size
         source = _flatten_alpha(oriented) if profile["flatten_alpha"] else oriented.convert("RGBA")
-        prepared = ImageOps.pad(
-            source,
-            target,
-            method=Image.Resampling.BICUBIC,
-            color=profile["padding"],
-        )
+        if fit_aspect:
+            scale = min(1.0, size / max(1, max(orig_w, orig_h)))
+            proc_w = max(1, round(orig_w * scale))
+            proc_h = max(1, round(orig_h * scale))
+            prepared = (
+                source.resize((proc_w, proc_h), Image.Resampling.BICUBIC)
+                if (proc_w, proc_h) != (orig_w, orig_h)
+                else source.copy()
+            )
+            feature_w, feature_h = proc_w, proc_h
+            offset_x, offset_y = 0, 0
+        else:
+            prepared = ImageOps.pad(
+                source,
+                target,
+                method=Image.Resampling.BICUBIC,
+                color=profile["padding"],
+            )
+            proc_w, proc_h = size, size
+            scale = min(size / max(1, orig_w), size / max(1, orig_h))
+            feature_w = max(1, round(orig_w * scale))
+            feature_h = max(1, round(orig_h * scale))
+            offset_x = (size - feature_w) // 2
+            offset_y = (size - feature_h) // 2
 
     dest_dir = settings.images_dir / image_id
     dest_dir.mkdir(parents=True, exist_ok=True)
     path = dest_dir / "processed.png"
     prepared.save(path, format="PNG", optimize=True)
 
-    scale = min(size / image.width, size / image.height)
-    feature_w = max(1, round(image.width * scale))
-    feature_h = max(1, round(image.height * scale))
-    offset_x = (size - feature_w) // 2
-    offset_y = (size - feature_h) // 2
-
     metadata = TransformMetadata(
         profile=str(profile["label"]),
-        original_width=image.width,
-        original_height=image.height,
-        processed_width=size,
-        processed_height=size,
+        original_width=orig_w,
+        original_height=orig_h,
+        processed_width=proc_w,
+        processed_height=proc_h,
         scale=round(scale, 6),
         offset_x=offset_x,
         offset_y=offset_y,

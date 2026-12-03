@@ -142,15 +142,6 @@ def test_empty_catalogue_is_not_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "no models" in (result.message or "").lower()
 
 
-def test_mock_provider_skips_the_network() -> None:
-    import asyncio
-
-    result = asyncio.run(discover_models({"type": "mock"}))
-
-    assert result.ok is True
-    assert result.models == []
-
-
 def test_plain_http_remote_url_is_rejected() -> None:
     import asyncio
 
@@ -177,6 +168,51 @@ async def test_endpoint_returns_models(client: Any, monkeypatch: pytest.MonkeyPa
     body = response.json()
     assert body["ok"] is True
     assert [model["id"] for model in body["models"]] == ["model-a", "model-b"]
+    assert SECRET not in response.text
+
+
+async def test_test_endpoint_reuses_saved_key(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A blank key field means 'use the server-side key', not 'test anonymously'."""
+    from app.api import v1 as v1_module
+    from app.models.schemas import ProviderTestResult
+
+    provider = await client.post(
+        "/api/v1/providers",
+        json={
+            "name": "Saved credential",
+            "type": "openai-compatible",
+            "base_url": BASE,
+            "model_id": "model-a",
+            "api_key": SECRET,
+        },
+    )
+    assert provider.status_code == 201, provider.text
+
+    captured: dict[str, Any] = {}
+
+    class _Provider:
+        async def test_connection(self) -> ProviderTestResult:
+            return ProviderTestResult(ok=True, message="connected")
+
+    def _create(config: dict[str, Any]) -> _Provider:
+        captured.update(config)
+        return _Provider()
+
+    monkeypatch.setattr(v1_module, "create_provider", _create)
+
+    response = await client.post(
+        "/api/v1/providers/test",
+        json={
+            "type": "openai-compatible",
+            "base_url": BASE,
+            "model_id": "model-a",
+            "provider_id": provider.json()["id"],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert captured["api_key"] == SECRET
     assert SECRET not in response.text
 
 

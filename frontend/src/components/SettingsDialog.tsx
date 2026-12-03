@@ -49,6 +49,18 @@ export function SettingsDialog({ open, onClose }: Props) {
   const discoverySeq = useRef(0);
   useDialogFocus(open);
 
+  const editingProvider = providers.find((provider) => provider.id === editing);
+  const storedKeyHint = !editingProvider
+    ? 'optional'
+    : editingProvider.api_key_env
+      ? `from ${editingProvider.api_key_env}`
+      : editingProvider.api_key_masked
+        ? `stored: ${editingProvider.api_key_masked}`
+        : 'none stored';
+  const apiKeyHint = form.api_key
+    ? 'new key will replace the stored value'
+    : storedKeyHint;
+
   useEffect(() => {
     if (!confirmDelete) return;
     const timer = window.setTimeout(() => setConfirmDelete(false), 5000);
@@ -63,7 +75,7 @@ export function SettingsDialog({ open, onClose }: Props) {
 
   const fetchModels = useCallback(async () => {
     const base = form.base_url.trim();
-    if (form.type === 'mock' || !LOOKS_LIKE_URL.test(base)) return;
+    if (form.type === 'mock' || form.type === 'local-tracer' || !LOOKS_LIKE_URL.test(base)) return;
 
     const seq = discoverySeq.current + 1;
     discoverySeq.current = seq;
@@ -93,7 +105,7 @@ export function SettingsDialog({ open, onClose }: Props) {
   // Auto-fetch once the base URL looks usable; typing the key retriggers it.
   useEffect(() => {
     if (!open) return;
-    if (form.type === 'mock' || !LOOKS_LIKE_URL.test(form.base_url.trim())) {
+    if (form.type === 'mock' || form.type === 'local-tracer' || !LOOKS_LIKE_URL.test(form.base_url.trim())) {
       discoverySeq.current += 1;
       setModels([]);
       setDiscoverError(null);
@@ -121,12 +133,7 @@ export function SettingsDialog({ open, onClose }: Props) {
       system_prompt: provider.system_prompt ?? '',
       preprocessing_profile: provider.preprocessing_profile,
     });
-    const { ok, message, capabilities } = {
-      ok: true,
-      message: 'Saved provider',
-      capabilities: provider.capabilities,
-    };
-    setTestResult({ ok, message, capabilities });
+    setTestResult(null);
   };
 
   const reset = () => {
@@ -147,6 +154,9 @@ export function SettingsDialog({ open, onClose }: Props) {
         base_url: form.base_url || undefined,
         model_id: form.model_id,
         api_key: form.api_key || undefined,
+        // A blank field means "use the server-side key", so identify the
+        // provider instead of testing without credentials.
+        provider_id: editing ?? undefined,
         timeout_seconds: form.timeout_seconds,
       });
       setTestResult(result);
@@ -191,6 +201,24 @@ export function SettingsDialog({ open, onClose }: Props) {
     }
   };
 
+  const clearKey = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      await api.updateProvider(editing, { api_key: '' });
+      const list = await api.listProviders();
+      setProviders(list);
+      const restored = list.find((provider) => provider.id === editing);
+      if (restored) choose(restored);
+      else reset();
+      notify('success', 'Stored API key cleared');
+    } catch (error) {
+      notify('error', (error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="vs-scrim fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Settings">
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-e3">
@@ -208,7 +236,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                   type="button"
                   onClick={() => choose(provider)}
                   className={`mb-1 flex h-10 min-w-[160px] shrink-0 items-center gap-2 rounded-sm px-2 text-left text-dense md:w-full md:min-w-0 ${
-                    editing === provider.id ? 'bg-surface text-ink' : 'text-muted hover:text-ink'
+                    editing === provider.id ? 'bg-surface text-ink' : 'text-muted hover:bg-surface-hover hover:text-ink'
                   }`}
                 >
                   <StatusDot tone={provider.capabilities.mock ? 'warning' : 'success'} />
@@ -232,15 +260,27 @@ export function SettingsDialog({ open, onClose }: Props) {
                 <select
                   className="vs-input"
                   value={form.type}
-                  onChange={(event) => setForm({ ...form, type: event.target.value as Provider['type'] })}
+                  onChange={(event) => {
+                    const nextType = event.target.value as Provider['type'];
+                    const nextProfile =
+                      nextType === 'native-svg'
+                        ? 'reference'
+                        : nextType === 'openai-compatible' || nextType === 'custom-rest' || nextType === 'local-tracer'
+                          ? form.preprocessing_profile === 'reference'
+                            ? 'aspect'
+                            : form.preprocessing_profile
+                          : form.preprocessing_profile;
+                    setForm({ ...form, type: nextType, preprocessing_profile: nextProfile });
+                  }}
                 >
+                  <option value="local-tracer">Local Precision Tracer (offline cubic-Bézier)</option>
                   <option value="mock">Mock (deterministic, no AI)</option>
                   <option value="openai-compatible">OpenAI-compatible</option>
                   <option value="native-svg">Native image-to-SVG</option>
                   <option value="custom-rest">Custom REST</option>
                 </select>
               </Field>
-              <Field label="Base URL" hint={form.type === 'mock' ? 'not used' : undefined}>
+              <Field label="Base URL" hint={form.type === 'mock' || form.type === 'local-tracer' ? 'not used' : undefined}>
                 <input
                   className="vs-input"
                   placeholder="https://api.example.com/v1"
@@ -256,7 +296,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                       ? 'fetching…'
                       : models.length
                         ? `${models.length} available`
-                        : form.type === 'mock'
+                        : form.type === 'mock' || form.type === 'local-tracer'
                           ? 'not used'
                           : 'auto-detected from the base URL'}
                   </span>
@@ -267,14 +307,14 @@ export function SettingsDialog({ open, onClose }: Props) {
                     list="provider-model-options"
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder={form.type === 'mock' ? 'not used' : 'model-id'}
+                    placeholder={form.type === 'mock' || form.type === 'local-tracer' ? 'not used' : 'model-id'}
                     value={form.model_id}
                     onChange={(event) => setForm({ ...form, model_id: event.target.value })}
                   />
                   <IconButton
                     label="Fetch model list"
                     onClick={() => void fetchModels()}
-                    disabled={discovering || form.type === 'mock' || !LOOKS_LIKE_URL.test(form.base_url.trim())}
+                    disabled={discovering || form.type === 'mock' || form.type === 'local-tracer' || !LOOKS_LIKE_URL.test(form.base_url.trim())}
                   >
                     <RefreshCw size={16} strokeWidth={1.75} className={discovering ? 'animate-spin' : undefined} />
                   </IconButton>
@@ -288,14 +328,21 @@ export function SettingsDialog({ open, onClose }: Props) {
                 </datalist>
                 {discoverError && <p className="mt-1 text-micro leading-snug text-danger">{discoverError}</p>}
               </div>
-              <Field label="API key" hint="stored server-side">
-                <input
-                  type="password"
-                  className="vs-input"
-                  placeholder={editing ? 'leave blank to keep current' : 'optional'}
-                  value={form.api_key}
-                  onChange={(event) => setForm({ ...form, api_key: event.target.value })}
-                />
+              <Field label="API key" hint={apiKeyHint}>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    className="vs-input"
+                    placeholder={editing ? 'leave blank to keep current' : 'optional'}
+                    value={form.api_key}
+                    onChange={(event) => setForm({ ...form, api_key: event.target.value })}
+                  />
+                  {editing && editingProvider?.api_key_masked && (
+                    <Button size="sm" aria-label="Clear stored API key" onClick={() => void clearKey()} disabled={saving}>
+                      Clear
+                    </Button>
+                  )}
+                </div>
               </Field>
               <Field label="Timeout (seconds)">
                 <input
@@ -316,6 +363,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                   value={form.preprocessing_profile}
                   onChange={(event) => setForm({ ...form, preprocessing_profile: event.target.value })}
                 >
+                  <option value="aspect">Aspect-ratio fit (max 1536px, no pad)</option>
                   <option value="reference">Reference 2048² / gray pad</option>
                   <option value="square">Square 1024² / white pad</option>
                   <option value="preserve-alpha">Preserve alpha 1536²</option>

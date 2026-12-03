@@ -7,6 +7,7 @@ export default {
         canvas: 'var(--canvas)',
         panel: 'var(--panel)',
         surface: 'var(--surface)',
+        'surface-hover': 'var(--surface-hover)',
         border: 'var(--border-subtle)',
         control: 'var(--border-control)',
         ink: 'var(--ink)',

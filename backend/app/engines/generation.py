@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 from app.config import settings
@@ -19,7 +20,7 @@ from app.engines.providers.base import GenerationRequest
 from app.engines.providers.registry import create_provider
 from app.engines.prompting import build_prompts
 from app.engines.provenance import build_provenance
-from app.engines.scene import heuristic_plan, plan_to_text, provider_plan
+from app.engines.scene import build_visual_guide, heuristic_plan, plan_to_text, provider_plan
 from app.engines.svg_security import sanitize_svg
 from app.engines.validation import validate_svg
 from app.models.schemas import GenerationSettings
@@ -195,11 +196,24 @@ async def run_generation(
             {"scenePlan": plan.model_dump(), "estimated": True, "providerPlanned": capabilities.structured_output},
         )
 
+    visual_guide = None
+    if (
+        not capabilities.native_svg
+        and not capabilities.mock
+        and provider_record.get("type") != "local-tracer"
+    ):
+        try:
+            visual_guide = build_visual_guide(Path(image_record["path"]), processed.metadata)
+        except Exception:
+            visual_guide = None
+
     prompts = build_prompts(
         settings_model,
         capabilities,
         provider_record.get("system_prompt"),
         scene_text,
+        metadata=processed.metadata,
+        visual_guide=visual_guide,
     )
 
     raw = generation.get("raw_output") or ""
@@ -243,6 +257,7 @@ async def run_generation(
             continuation=suffix,
             seed=settings_model.seed,
             extra=provider_record.get("extra") or {},
+            original_image_path=Path(image_record["path"]),
         )
 
         try:

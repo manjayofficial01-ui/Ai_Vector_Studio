@@ -3,7 +3,7 @@
 Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.1-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
@@ -38,16 +38,16 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.3.0.exe` (137.4 MB) from the [v0.3.0 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.0).
+1. Download `Ai_Vector_Studio.Setup.0.3.1.exe` (138.9 MB) from the [v0.3.1 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.1).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
 The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
 
-SHA-256 for the 0.3.0 installer:
+SHA-256 for the 0.3.1 installer:
 
 ```text
-24c144f6e89dbca8e2b8fc8a6c60b0785c8bf2d850115e9db4775cde3d5e1895
+27aa37e4927b5bb49052b44e537d7f5241b090c8922322f0d125df0327534183
 ```
 
 ### Run from source
@@ -123,6 +123,8 @@ Ai_Vector_Studio ships an MCP stdio server, so an AI assistant inside your edito
 
 That is the default per-user install path; substitute your chosen directory. Tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. Config locations, environment options and an example prompt are in [docs/mcp.md](docs/mcp.md).
 
+For WorkBuddy, ZCode, Qoder, Antigravity, MiniMax and AutoClaw, run `python configure_mcp.py --install <ide>` from `backend/` to merge the server into the right config file (with a backup). See [docs/mcp-ide-setup.md](docs/mcp-ide-setup.md) for presets, exact paths and verification.
+
 ## Configuration
 
 Provider credentials stay in the backend database and are never exposed to the renderer. For xKiro-compatible endpoints, set the server-side environment variables:
@@ -163,10 +165,10 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 
 ## Verification status
 
-- Backend: **99 tests passing**.
-- Frontend: **35 tests passing**, typecheck/lint clean, production build clean.
+- Backend: **113 tests passing**.
+- Frontend: **37 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
-- Windows NSIS installer 0.3.0 built; the bundled backend answers `/health`, `/api/v1/providers`, `/head/default` and `/head/render`; installer metadata, checksum and signature status verified.
+- Windows NSIS installer 0.3.1 built; the bundled backend answers `/health` with version 0.3.1, serves `/api/v1/providers` and the packaged frontend; installer metadata, checksum and signature status verified.
 - Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
 
 ## Author / Publisher

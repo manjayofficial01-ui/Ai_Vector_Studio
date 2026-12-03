@@ -6,11 +6,13 @@ from typing import Any
 
 from app.core.errors import ValidationError
 from app.engines.providers.base import BaseProvider
+from app.engines.providers.local_tracer import LocalTracerProvider
 from app.engines.providers.mock import MockProvider
 from app.engines.providers.native_svg import NativeSvgProvider
 from app.engines.providers.openai_compatible import OpenAICompatibleProvider
 
 REGISTRY: dict[str, type[BaseProvider]] = {
+    "local-tracer": LocalTracerProvider,
     "mock": MockProvider,
     "openai-compatible": OpenAICompatibleProvider,
     "native-svg": NativeSvgProvider,

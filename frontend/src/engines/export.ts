@@ -45,6 +45,7 @@ export async function rasterize(
   width: number,
   height: number,
   background?: string,
+  contain = false,
 ): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.min(8192, Math.round(width)));
@@ -62,12 +63,30 @@ export async function rasterize(
     image.onerror = () => reject(new Error('SVG could not be rasterized'));
     image.src = svgToDataUrl(svg);
   });
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (contain && image.naturalWidth > 0 && image.naturalHeight > 0) {
+    const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+    const drawW = image.naturalWidth * scale;
+    const drawH = image.naturalHeight * scale;
+    context.drawImage(
+      image,
+      (canvas.width - drawW) / 2,
+      (canvas.height - drawH) / 2,
+      drawW,
+      drawH,
+    );
+  } else {
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  }
   return canvas;
 }
 
-export async function canvasDataUrl(svg: string, width: number, height: number): Promise<string> {
-  const canvas = await rasterize(svg, width, height, '#ffffff');
+export async function canvasDataUrl(
+  svg: string,
+  width: number,
+  height: number,
+  contain = false,
+): Promise<string> {
+  const canvas = await rasterize(svg, width, height, '#ffffff', contain);
   return canvas.toDataURL('image/png');
 }
 

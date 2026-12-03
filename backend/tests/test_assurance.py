@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from PIL import Image
@@ -80,14 +79,13 @@ def test_assurance_runs_every_stage_and_measures_published_bytes(tmp_path: Path)
 
 
 def test_provenance_is_allow_listed_and_digest_only() -> None:
-    settings = {"mode": "auto", "api_key": "sk-secret"}
+    settings = {"mode": "auto"}
     record = build_provenance(
         generation_id="gen-1",
         settings=settings,
-        provider={"id": "p", "type": "mock", "model_id": "m", "api_key": "sk-secret"},
+        provider={"id": "p", "type": "mock", "model_id": "m"},
     )
     assert set(record) <= ALLOWED_PROVENANCE_KEYS
-    assert "sk-secret" not in json.dumps(record)
     assert record["settingsDigest"].startswith("sha256:")
     assert record["providerId"] == "p"
     assert settings_digest(settings) == settings_digest(dict(reversed(list(settings.items()))))

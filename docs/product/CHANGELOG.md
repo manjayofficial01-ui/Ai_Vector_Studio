@@ -1,5 +1,25 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-04 — v0.3.1: desktop polish and credential reliability
+
+**Fixed**
+
+- Menu contrast: export dropdown, tab strip, provider list and secondary buttons now use a dedicated hover token instead of a hover color identical to the menu background (and an invalid Tailwind class that generated no rule). Native dropdown options get explicit theme colors, the missing `--border` alias is defined, and Electron's native menu follows the active app theme.
+- Application icon: `BrowserWindow` now receives `frontend/assets/icon.ico` (`.png` on macOS/Linux), Windows sets an AppUserModelID for taskbar grouping, and electron-builder packages the icon resources and mac/Linux icon targets.
+- AI model credentials: Test connection now reuses the stored key or `api_key_env` reference when the field is blank; `.env`-backed `XKIRO_API_KEY` is exported for `os.getenv` resolution; settings shows the masked key or env reference, allows clearing a stored key, and no longer reports a fake "Saved provider" test result.
+- Removed the obsolete mock API-key test fixtures/assertions from the API, assurance, discovery and frontend settings suites.
+
+**Added**
+
+- `backend/app/engines/tracer.py` and `LocalTracerProvider` with an offline cubic-Bézier tracer, `aspect` preprocessing, and seeded default provider selection (previously uncommitted work included in this release).
+- MCP IDE configuration presets in `mcp-config/`, `backend/configure_mcp.py`, `docs/mcp-ide-setup.md` and ADR-014.
+
+**Verified**
+
+- Backend **113 tests**, frontend **37 tests**, `tsc --noEmit` clean, `vite build` clean.
+- Release build: `frontend/release-0.3.1/Ai_Vector_Studio Setup 0.3.1.exe` (145,686,523 bytes, SHA-256 `27aa37e4927b5bb49052b44e537d7f5241b090c8922322f0d125df0327534183`, unsigned). Packaged `/health` reported version `0.3.1`, `/api/v1/providers` answered, and `/` served the frontend with its favicon. Recorded in `docs/electron.md` and `README.md`.
+- Not verified: clean-machine install, GUI launch, code signing.
+
 ## 2026-12-03 — v0.3.0: parametric head engine, slice S1
 
 **Added**

@@ -23,9 +23,9 @@ from typing import Any, Callable, TextIO
 import httpx
 
 SERVER_NAME = "ai-vector-studio"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "0.3.1"
 PROTOCOL_VERSION = "2024-11-05"
-SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-06-18")
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 TERMINAL_STATUSES = {"completed", "failed", "cancelled"}
@@ -481,13 +481,25 @@ class McpServer:
                 "protocolVersion": version,
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                "instructions": (
+                    "Drive Ai_Vector_Studio: list_providers to see available models, "
+                    "vectorize_image to convert a raster image, then export_svg to save the SVG."
+                ),
             }
-        if method in {"notifications/initialized", "initialized"}:
+        if method in {"notifications/initialized", "initialized", "notifications/cancelled"}:
             return {}
         if method == "ping":
             return {}
         if method == "tools/list":
             return {"tools": TOOLS}
+        # Some clients probe these even when the server does not advertise them.
+        # Answering with empty collections avoids noisy "unknown method" errors.
+        if method in {"resources/list", "resources/templates/list"}:
+            return {"resources": []}
+        if method == "prompts/list":
+            return {"prompts": []}
+        if method == "logging/setLevel":
+            return {}
         if method == "tools/call":
             name = params.get("name")
             arguments = params.get("arguments") or {}

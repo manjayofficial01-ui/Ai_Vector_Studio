@@ -96,11 +96,11 @@ async def discover_models(
 ) -> ModelDiscoveryResult:
     """Return the model identifiers a provider base URL advertises."""
     provider_type = data.get("type") or "openai-compatible"
-    if provider_type == "mock":
+    if provider_type in {"mock", "local-tracer"}:
         return ModelDiscoveryResult(
             ok=True,
             models=[],
-            message="Mock providers are deterministic and expose no model catalogue.",
+            message="Built-in local providers are deterministic and expose no model catalogue.",
         )
 
     # Raises ValidationError (HTTP 400) for unsafe or malformed URLs.

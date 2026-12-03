@@ -102,6 +102,41 @@ async def _fetch_catalog(base_url: str) -> dict[str, dict[str, Any]]:
         return {}
 
 
+async def bootstrap_builtin_providers() -> None:
+    """Ensure the built-in offline cubic-Bezier tracer exists and upgrade stale VLM profiles."""
+    existing = await repo.list_providers()
+    if not any(provider.type == "local-tracer" for provider in existing):
+        from app.engines.providers.local_tracer import LocalTracerProvider
+
+        caps = LocalTracerProvider({}).capabilities().model_dump(mode="json")
+        await repo.create_provider(
+            {
+                "name": "Local Precision Tracer (built-in)",
+                "type": "local-tracer",
+                "base_url": None,
+                "model_id": "cubic-bezier-v1",
+                "api_key": None,
+                "api_key_env": None,
+                "timeout_seconds": 60.0,
+                "preprocessing_profile": "aspect",
+                "capabilities": caps,
+                "extra": {"source": "builtin-tracer"},
+            }
+        )
+        logger.info("Bootstrapped built-in Local Precision Tracer provider")
+
+    # xKiro chat VLMs previously defaulted to 2048² gray-127 square padding, which
+    # distorted non-square viewBoxes; upgrade bootstrapped rows to aspect-fit.
+    for provider in existing:
+        if (
+            provider.type == "openai-compatible"
+            and provider.preprocessing_profile == "reference"
+            and (provider.extra or {}).get("source") == "xkiro-env-bootstrap"
+        ):
+            await repo.update_provider(provider.id, {"preprocessing_profile": "aspect"})
+            logger.info("Upgraded %s preprocessing_profile to aspect", provider.model_id)
+
+
 async def bootstrap_xkiro_providers() -> None:
     """Seed configured xKiro chat models once, if not already present."""
     if not settings.xkiro_base_url or not settings.xkiro_api_key:
@@ -146,7 +181,7 @@ async def bootstrap_xkiro_providers() -> None:
                 "api_key": None,
                 "api_key_env": API_KEY_ENV,
                 "timeout_seconds": float(settings.provider_timeout_seconds),
-                "preprocessing_profile": "reference",
+                "preprocessing_profile": "aspect",
                 "capabilities": _capabilities(info).model_dump(mode="json"),
                 "extra": _extra(model_id, info),
             }
