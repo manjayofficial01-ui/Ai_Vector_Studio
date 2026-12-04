@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.engines.parametric.rig import HeadRig
 
@@ -199,6 +199,53 @@ class GenerationSettings(BaseModel):
     count_transparency: bool = False
     optimize_preset: Literal["none", "preserve", "balanced", "minimize"] = "none"
     accessible: bool = True
+
+    # Vectorization controls (2026 competitive parity; see docs/research/
+    # svg-generation-competitor-deep-research.md). Every field here is either
+    # honoured deterministically after generation or passed to the local tracer;
+    # none of them is a prompt-only request.
+    shape_density: int | None = Field(default=None, ge=1, le=16)
+    color_variety: int | None = Field(default=None, ge=1, le=8)
+    curve_policy: Literal["auto", "polygon", "smooth"] = "auto"
+    line_fit_tolerance: float | None = Field(default=None, ge=0.001, le=1.0)
+    seam_fill: bool = True
+    shape_stacking: Literal["auto", "stacked", "cutouts"] = "auto"
+    group_by: Literal["none", "color", "semantic"] = "none"
+    output_mode: Literal["color", "grayscale", "monochrome"] = "color"
+    monochrome_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    snap_to_axis: bool = False
+    target_palette: list[str] | None = None
+    palette_tolerance: float = Field(default=1.0, ge=0.0, le=2.0)
+    palette_remap: dict[str, str] | None = None
+
+    @field_validator("target_palette")
+    @classmethod
+    def _palette_entries_are_hex(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        for entry in value:
+            hex_value = entry.strip().lstrip("#")
+            if len(hex_value) not in {3, 6} or any(c not in "0123456789abcdefABCDEF" for c in hex_value):
+                raise ValueError(f"target_palette entries must be 3- or 6-digit hex, got {entry!r}")
+            cleaned.append("#" + hex_value.lower())
+        if len(cleaned) < 2:
+            raise ValueError("target_palette needs at least two colours")
+        return cleaned
+
+    @field_validator("palette_remap")
+    @classmethod
+    def _remap_entries_are_hex(cls, value: dict[str, str] | None) -> dict[str, str] | None:
+        if value is None:
+            return None
+        cleaned: dict[str, str] = {}
+        for source, target in value.items():
+            for entry in (source, target):
+                hex_value = entry.strip().lstrip("#")
+                if len(hex_value) not in {3, 6} or any(c not in "0123456789abcdefABCDEF" for c in hex_value):
+                    raise ValueError(f"palette_remap entries must be 3- or 6-digit hex, got {entry!r}")
+            cleaned["#" + source.strip().lstrip("#").lower()] = "#" + target.strip().lstrip("#").lower()
+        return cleaned
 
     @model_validator(mode="after")
     def colour_count_required(self) -> "GenerationSettings":

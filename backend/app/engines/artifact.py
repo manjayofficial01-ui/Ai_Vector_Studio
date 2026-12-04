@@ -16,6 +16,7 @@ the request that produced it.
 
 from __future__ import annotations
 
+import math
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -206,6 +207,71 @@ def delta_e(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
     return ((la[0] - lb[0]) ** 2 + (la[1] - lb[1]) ** 2 + (la[2] - lb[2]) ** 2) ** 0.5
 
 
+def delta_e_2000(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
+    """CIEDE2000 colour difference (Sharma et al., 2005).
+
+    Reported alongside CIE76 rather than replacing it: CIE76 stays the
+    contract's historical field so existing tests and consumers keep their
+    meaning, while ΔE2000 is the metric the colour-science literature
+    actually recommends for perceptual judgments.
+    """
+    l1, a1, b1 = rgb_to_lab(a)
+    l2, a2, b2 = rgb_to_lab(b)
+
+    c_bar = (math.hypot(a1, b1) + math.hypot(a2, b2)) / 2.0
+    g = 0.5 * (1.0 - math.sqrt(c_bar**7 / (c_bar**7 + 25.0**7))) if c_bar > 0 else 0.0
+    a1p, a2p = (1 + g) * a1, (1 + g) * a2
+    c1p, c2p = math.hypot(a1p, b1), math.hypot(a2p, b2)
+    h1p = math.degrees(math.atan2(b1, a1p)) % 360 if c1p else 0.0
+    h2p = math.degrees(math.atan2(b2, a2p)) % 360 if c2p else 0.0
+
+    delta_lp = l2 - l1
+    delta_cp = c2p - c1p
+    if c1p * c2p == 0:
+        delta_hp = 0.0
+    else:
+        delta_hp = h2p - h1p
+        if delta_hp > 180:
+            delta_hp -= 360
+        elif delta_hp < -180:
+            delta_hp += 360
+    delta_hp = 2.0 * math.sqrt(c1p * c2p) * math.sin(math.radians(delta_hp) / 2.0)
+
+    l_bar_p = (l1 + l2) / 2.0
+    c_bar_p = (c1p + c2p) / 2.0
+    if c1p * c2p == 0:
+        h_bar_p = h1p + h2p
+    else:
+        diff = abs(h1p - h2p)
+        if diff <= 180:
+            h_bar_p = (h1p + h2p) / 2.0
+        elif h1p + h2p < 360:
+            h_bar_p = (h1p + h2p + 360.0) / 2.0
+        else:
+            h_bar_p = (h1p + h2p - 360.0) / 2.0
+
+    t = (
+        1
+        - 0.17 * math.cos(math.radians(h_bar_p - 30))
+        + 0.24 * math.cos(math.radians(2 * h_bar_p))
+        + 0.32 * math.cos(math.radians(3 * h_bar_p + 6))
+        - 0.20 * math.cos(math.radians(4 * h_bar_p - 63))
+    )
+    delta_theta = 30.0 * math.exp(-(((h_bar_p - 275) / 25.0) ** 2))
+    rc = 2.0 * math.sqrt(c_bar_p**7 / (c_bar_p**7 + 25.0**7)) if c_bar_p > 0 else 0.0
+    sl = 1 + (0.015 * (l_bar_p - 50) ** 2) / math.sqrt(20 + (l_bar_p - 50) ** 2)
+    sc = 1 + 0.045 * c_bar_p
+    sh = 1 + 0.015 * c_bar_p * t
+    rt = -math.sin(math.radians(2 * delta_theta)) * rc
+
+    return math.sqrt(
+        (delta_lp / sl) ** 2
+        + (delta_cp / sc) ** 2
+        + (delta_hp / sh) ** 2
+        + rt * (delta_cp / sc) * (delta_hp / sh)
+    )
+
+
 # ---------------------------------------------------------------------------
 # Geometry
 # ---------------------------------------------------------------------------
@@ -235,6 +301,216 @@ def _element_nodes(tag: str, element: ET.Element) -> int:
     if tag in {"text", "tspan", "textPath", "use"}:
         return 1
     return 0
+
+
+# ---------------------------------------------------------------------------
+# Bounding boxes — viewBox consistency and stacking measurement
+# ---------------------------------------------------------------------------
+
+_PATH_TOKEN = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+_COMMAND = re.compile(r"^[A-Za-z]$")
+_ARITY = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}
+
+
+def path_bbox(d: str) -> tuple[float, float, float, float] | None:
+    """Bounding box of path data as ``(min_x, min_y, max_x, max_y)``.
+
+    Bezier control points are included, so the box can only over-report, never
+    under-report — the safe direction for a stacking measurement. Arc segments
+    are approximated by their end points, and ``transform`` attributes are not
+    applied; both are noted in the certificate as approximate.
+    """
+    tokens = _PATH_TOKEN.findall(d or "")
+    if not tokens:
+        return None
+    xs: list[float] = []
+    ys: list[float] = []
+    cx = cy = sx = sy = 0.0
+    cmd = "M"
+    i = 0
+    n = len(tokens)
+
+    def read(count: int) -> list[float]:
+        nonlocal i
+        values: list[float] = []
+        while len(values) < count and i < n and not _COMMAND.match(tokens[i]):
+            values.append(float(tokens[i]))
+            i += 1
+        return values
+
+    while i < n:
+        if _COMMAND.match(tokens[i]):
+            cmd = tokens[i]
+            i += 1
+        upper = cmd.upper()
+        if upper == "Z":
+            cx, cy = sx, sy
+            continue
+        arity = _ARITY.get(upper)
+        if arity is None:
+            i += 1
+            continue
+        values = read(arity)
+        if len(values) < arity:
+            break
+        relative = cmd.islower()
+        if upper == "M":
+            x = values[0] + (cx if relative else 0.0)
+            y = values[1] + (cy if relative else 0.0)
+            cx, cy = sx, sy = x, y
+            xs.append(x)
+            ys.append(y)
+            cmd = "l" if relative else "L"  # subsequent pairs are implicit lineto
+        elif upper in {"L", "T"}:
+            cx = values[0] + (cx if relative else 0.0)
+            cy = values[1] + (cy if relative else 0.0)
+            xs.append(cx)
+            ys.append(cy)
+        elif upper == "H":
+            cx = values[0] + (cx if relative else 0.0)
+            xs.append(cx)
+            ys.append(cy)
+        elif upper == "V":
+            cy = values[0] + (cy if relative else 0.0)
+            xs.append(cx)
+            ys.append(cy)
+        elif upper in {"C", "S", "Q"}:
+            start_x, start_y = cx, cy
+            pairs = [
+                (
+                    values[k] + (start_x if relative else 0.0),
+                    values[k + 1] + (start_y if relative else 0.0),
+                )
+                for k in range(0, len(values), 2)
+            ]
+            xs.extend(p[0] for p in pairs)
+            ys.extend(p[1] for p in pairs)
+            cx, cy = pairs[-1]
+        elif upper == "A":
+            cx = values[5] + (cx if relative else 0.0)
+            cy = values[6] + (cy if relative else 0.0)
+            xs.append(cx)
+            ys.append(cy)
+
+    if not xs:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _float_attr(element: ET.Element, name: str, default: float = 0.0) -> float:
+    raw = element.get(name)
+    if raw is None:
+        return default
+    match = re.match(r"\s*(-?(?:\d+\.?\d*|\.\d+))", raw)
+    return float(match.group(1)) if match else default
+
+
+def element_bbox(element: ET.Element) -> tuple[float, float, float, float] | None:
+    """Bounding box for one drawing element, ignoring ``transform``."""
+    tag = localname(element.tag)
+    if tag == "path":
+        return path_bbox(element.get("d", ""))
+    if tag == "rect":
+        x, y = _float_attr(element, "x"), _float_attr(element, "y")
+        w, h = abs(_float_attr(element, "width")), abs(_float_attr(element, "height"))
+        return (x, y, x + w, y + h) if w and h else None
+    if tag == "circle":
+        cx, cy, r = (_float_attr(element, "cx"), _float_attr(element, "cy"), _float_attr(element, "r"))
+        return (cx - r, cy - r, cx + r, cy + r) if r else None
+    if tag == "ellipse":
+        cx, cy = _float_attr(element, "cx"), _float_attr(element, "cy")
+        rx, ry = abs(_float_attr(element, "rx")), abs(_float_attr(element, "ry"))
+        return (cx - rx, cy - ry, cx + rx, cy + ry) if rx and ry else None
+    if tag == "line":
+        x1, y1 = _float_attr(element, "x1"), _float_attr(element, "y1")
+        x2, y2 = _float_attr(element, "x2"), _float_attr(element, "y2")
+        return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
+    if tag in {"polyline", "polygon"}:
+        numbers = POINTS_PAIR.findall(element.get("points", ""))
+        if len(numbers) < 4:
+            return None
+        xs = [float(v) for v in numbers[0::2]]
+        ys = [float(v) for v in numbers[1::2]]
+        return min(xs), min(ys), max(xs), max(ys)
+    return None
+
+
+def _length(raw: str | None) -> float:
+    """Parse a CSS length, tolerating ``px``/``pt`` suffixes. 0 when unusable."""
+    if not raw:
+        return 0.0
+    match = re.match(r"\s*(-?(?:\d+\.?\d*|\.\d+))", raw)
+    return float(match.group(1)) if match else 0.0
+
+
+def _viewbox_facts(root: ET.Element) -> tuple[str | None, bool, tuple[float, float] | None]:
+    """Return ``(viewbox, consistent, canvas_size)``."""
+    raw = root.get("viewBox")
+    width, height = root.get("width"), root.get("height")
+    box: tuple[float, float, float, float] | None = None
+    if raw:
+        parts = re.split(r"[\s,]+", raw.strip())
+        if len(parts) == 4:
+            try:
+                vals = [float(p) for p in parts]
+            except ValueError:
+                vals = []
+            if len(vals) == 4 and vals[2] > 0 and vals[3] > 0:
+                box = (vals[0], vals[1], vals[2], vals[3])
+    if box is None:
+        w, h = _length(width), _length(height)
+        if w > 0 and h > 0:
+            # Synthesised from width/height: consistent by construction, but the
+            # document still carries no real viewBox, so report it as absent.
+            return f"0 0 {w:g} {h:g}", True, (w, h)
+        return None, False, None
+
+    canvas = (box[2], box[3])
+    consistent = True
+    w, h = _length(width), _length(height)
+    if w > 0 and h > 0:
+        box_ratio = box[2] / box[3]
+        consistent = abs(box_ratio - w / h) / box_ratio <= 0.005
+    return raw, consistent, canvas
+
+
+def _stacking_facts(
+    root: ET.Element, canvas: tuple[float, float] | None
+) -> tuple[float, int, str]:
+    """Approximate stacking measurement from bounding boxes.
+
+    ``overlap_index`` is the summed area of every drawing element's box divided
+    by the canvas area: 1.0 means the boxes alone tile the canvas exactly once.
+    ``stacked_pairs`` counts strict containments, which is the structural
+    signature of one shape sitting wholly on top of another. Both are bbox
+    approximations and are reported as such.
+    """
+    boxes = [
+        box
+        for element in root.iter()
+        if localname(element.tag) in GRAPHIC_ELEMENTS
+        for box in [element_bbox(element)]
+        if box is not None
+    ]
+    if not boxes or canvas is None or canvas[0] <= 0 or canvas[1] <= 0:
+        return 0.0, 0, "unknown"
+    canvas_area = canvas[0] * canvas[1]
+    total = sum(max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1]) for b in boxes)
+    index = total / canvas_area
+    stacked_pairs = sum(
+        1
+        for i, a in enumerate(boxes)
+        for b in boxes[i + 1 :]
+        if a[0] <= b[0] and a[1] <= b[1] and b[2] <= a[2] and b[3] <= a[3]
+        and (b[2] - b[0]) * (b[3] - b[1]) < (a[2] - a[0]) * (a[3] - a[1])
+    )
+    if stacked_pairs:
+        stacking = "stacked"
+    elif index <= 1.02:
+        stacking = "cut-out"
+    else:
+        stacking = "mixed"
+    return round(index, 4), stacked_pairs, stacking
 
 
 # ---------------------------------------------------------------------------
@@ -357,6 +633,12 @@ class GeometryReport(BaseModel):
     primitives: int
     text: int
     path_commands: int = 0
+    # Stacking / canvas facts. Bbox-approximate; see artifact._stacking_facts.
+    viewbox: str | None = None
+    viewbox_consistent: bool = True
+    overlap_index: float = 0.0
+    stacked_pairs: int = 0
+    stacking: str = "unknown"
 
 
 class EffectsReport(BaseModel):
@@ -398,7 +680,24 @@ class PaletteReport(BaseModel):
     redundant_boundaries: int
     mean_delta_e: float
     max_delta_e: float
+    # CIEDE2000 over the same merges; CIE76 fields above are kept for continuity.
+    mean_delta_e_2000: float = 0.0
+    max_delta_e_2000: float = 0.0
     divergence: str | None
+
+
+class OutputReport(BaseModel):
+    """What the deterministic output pass actually did to the published bytes."""
+
+    mode: str = "color"
+    converted: int = 0
+    target_palette: list[str] = Field(default_factory=list)
+    target_snapped: int = 0
+    target_remapped: int = 0
+    target_unmatched: int = 0
+    target_delta_e_mean: float = 0.0
+    target_delta_e_max: float = 0.0
+    tolerance: float | None = None
 
 
 class FidelityReport(BaseModel):
@@ -418,6 +717,7 @@ class ArtifactCertificate(BaseModel):
     vector: VectorReport
     optimization: OptimizationReport | None = None
     palette: PaletteReport | None = None
+    output: OutputReport | None = None
     fidelity: FidelityReport | None = None
     warnings: list[str] = Field(default_factory=list)
 
@@ -473,6 +773,9 @@ def measure(svg: str) -> ArtifactCertificate:
             if "data:" in value or "@font-face" in value:
                 embedded_data += 1
 
+    viewbox, viewbox_consistent, canvas = _viewbox_facts(root)
+    overlap_index, stacked_pairs, stacking = _stacking_facts(root, canvas)
+
     return ArtifactCertificate(
         size_bytes=size_bytes,
         colors=ColorReport(
@@ -490,6 +793,11 @@ def measure(svg: str) -> ArtifactCertificate:
             primitives=sum(tags.get(t, 0) for t in PRIMITIVES),
             text=tags.get("text", 0),
             path_commands=path_commands,
+            viewbox=viewbox,
+            viewbox_consistent=viewbox_consistent,
+            overlap_index=overlap_index,
+            stacked_pairs=stacked_pairs,
+            stacking=stacking,
         ),
         effects=EffectsReport(
             gradients=tags.get("linearGradient", 0) + tags.get("radialGradient", 0),

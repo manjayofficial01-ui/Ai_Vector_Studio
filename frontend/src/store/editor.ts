@@ -1,5 +1,7 @@
 /** Transactional, structural SVG edits. One canonical document is the source of truth. */
 
+import type { LayerNode, SceneTree } from '../types';
+
 function parse(source: string): Document | null {
   const document = new DOMParser().parseFromString(source, 'image/svg+xml');
   if (document.getElementsByTagName('parsererror').length) return null;
@@ -76,10 +78,66 @@ export function renameElement(source: string, id: string, name: string): string 
   return serialize(document);
 }
 
+export function hasElement(source: string, id: string): boolean {
+  const document = parse(source);
+  return Boolean(document?.getElementById(id));
+}
+
+function parseStyleDeclarations(style: string | null): Array<[string, string]> {
+  if (!style) return [];
+  return style
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const colon = part.indexOf(':');
+      if (colon === -1) return null;
+      const prop = part.slice(0, colon).trim().toLowerCase();
+      const val = part.slice(colon + 1).trim();
+      return prop ? ([prop, val] as [string, string]) : null;
+    })
+    .filter((entry): entry is [string, string] => entry !== null);
+}
+
+function writeStyleDeclarations(element: Element, entries: Array<[string, string]>): void {
+  if (entries.length === 0) {
+    element.removeAttribute('style');
+  } else {
+    element.setAttribute('style', entries.map(([k, v]) => `${k}: ${v}`).join('; '));
+  }
+}
+
+export function isElementVisible(element: Element): boolean {
+  if (element.getAttribute('display') === 'none') return false;
+  const vis = element.getAttribute('visibility');
+  if (vis === 'hidden' || vis === 'collapse') return false;
+  for (const [prop, val] of parseStyleDeclarations(element.getAttribute('style'))) {
+    const lower = val.toLowerCase();
+    if (prop === 'display' && lower === 'none') return false;
+    if (prop === 'visibility' && (lower === 'hidden' || lower === 'collapse')) return false;
+  }
+  return true;
+}
+
 export function setVisibility(source: string, id: string, visible: boolean): string {
   return withElement(source, id, (element) => {
-    if (visible) element.removeAttribute('display');
-    else element.setAttribute('display', 'none');
+    const styles = parseStyleDeclarations(element.getAttribute('style'));
+    if (visible) {
+      element.removeAttribute('display');
+      const vis = element.getAttribute('visibility');
+      if (vis === 'hidden' || vis === 'collapse') element.removeAttribute('visibility');
+      const nextStyles = styles.filter(([prop, val]) => {
+        const lower = val.toLowerCase();
+        if (prop === 'display' && lower === 'none') return false;
+        if (prop === 'visibility' && (lower === 'hidden' || lower === 'collapse')) return false;
+        return true;
+      });
+      if (nextStyles.length !== styles.length) writeStyleDeclarations(element, nextStyles);
+    } else {
+      const nextStyles = styles.filter(([prop]) => prop !== 'display');
+      if (nextStyles.length !== styles.length) writeStyleDeclarations(element, nextStyles);
+      element.setAttribute('display', 'none');
+    }
   });
 }
 
@@ -126,6 +184,111 @@ export function reorderElement(source: string, id: string, direction: 'up' | 'do
     parent.insertBefore(element, element.previousElementSibling);
   }
   return serialize(document);
+}
+
+/** Reorder a layer relative to another layer or move it inside a container. */
+export function moveElement(
+  source: string,
+  id: string,
+  targetId: string,
+  position: 'before' | 'after' | 'inside',
+): string {
+  const document = parse(source);
+  if (!document) return source;
+  const element = document.getElementById(id);
+  const target = document.getElementById(targetId);
+  if (!element || !target || element === target) return source;
+  if (element === document.documentElement) return source;
+  if (element.contains(target)) return source;
+
+  if (position === 'inside') {
+    if (element.parentElement === target && element.nextElementSibling === null) return source;
+    target.appendChild(element);
+    return serialize(document);
+  }
+
+  if (target === document.documentElement) return source;
+  const targetParent = target.parentElement;
+  if (!targetParent) return source;
+
+  if (position === 'before') {
+    if (element.parentElement === targetParent && element.nextElementSibling === target) return source;
+    targetParent.insertBefore(element, target);
+  } else {
+    if (element.parentElement === targetParent && element.previousElementSibling === target) return source;
+    targetParent.insertBefore(element, target.nextSibling);
+  }
+  return serialize(document);
+}
+
+const FRIENDLY_TAGS: Record<string, string> = {
+  g: 'Group',
+  rect: 'Rectangle',
+  circle: 'Circle',
+  ellipse: 'Ellipse',
+  line: 'Line',
+  polyline: 'Polyline',
+  polygon: 'Polygon',
+  path: 'Path',
+  text: 'Text',
+  tspan: 'Text span',
+  defs: 'Definitions',
+  linearGradient: 'Linear gradient',
+  radialGradient: 'Radial gradient',
+  clipPath: 'Clip path',
+  mask: 'Mask',
+  pattern: 'Pattern',
+  symbol: 'Symbol',
+  use: 'Instance',
+  filter: 'Filter',
+};
+
+const HIDDEN_ATTRS = new Set(['xmlns', 'xmlns:xlink', 'version', 'id', 'class']);
+
+/** Build a scene tree synchronously in the browser so layer edits reflect immediately. */
+export function buildSceneTree(source: string): SceneTree | null {
+  const document = parse(source);
+  if (!document || document.documentElement.localName !== 'svg') return null;
+  const counters: Record<string, number> = {};
+  const counts: Record<string, number> = {};
+
+  const build = (element: Element): LayerNode => {
+    const tag = element.localName;
+    counters[tag] = (counters[tag] ?? 0) + 1;
+    counts[tag] = (counts[tag] ?? 0) + 1;
+    const rawId = element.getAttribute('id');
+    const name = rawId
+      ? rawId.replace(/[-_]+/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+      : `${FRIENDLY_TAGS[tag] ?? tag.replace(/\b\w/g, (ch) => ch.toUpperCase())} ${counters[tag]}`;
+    const attributes: Record<string, string> = {};
+    for (const attr of Array.from(element.attributes)) {
+      if (!HIDDEN_ATTRS.has(attr.localName)) attributes[attr.localName] = attr.value;
+    }
+    return {
+      id: rawId || `node-${tag}-${counters[tag]}`,
+      name,
+      tag,
+      attributes,
+      text: tag === 'text' || tag === 'tspan' ? (element.textContent ?? '').trim().slice(0, 200) : '',
+      visible: isElementVisible(element),
+      locked: false,
+      children: Array.from(element.children).map(build),
+    };
+  };
+
+  const tree = build(document.documentElement);
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  return {
+    tree,
+    stats: {
+      elements: total,
+      byTag: counts,
+      groups: counts.g ?? 0,
+      paths: counts.path ?? 0,
+      textNodes: counts.text ?? 0,
+      gradients: (counts.linearGradient ?? 0) + (counts.radialGradient ?? 0),
+    },
+  };
 }
 
 export function formatSvg(source: string): string {

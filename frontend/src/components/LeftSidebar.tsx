@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, CircleStop, ImagePlus, Layers3, Play, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { Button, Field, IconButton, Panel, Toggle } from './ui';
 import { useStudio } from '../store/useStudio';
@@ -42,7 +42,31 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
   } = useStudio();
   const [dragging, setDragging] = useState(false);
   const [advanced, setAdvanced] = useState(false);
+  const [paletteText, setPaletteText] = useState('');
+  const [remapFrom, setRemapFrom] = useState('');
+  const [remapTo, setRemapTo] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const isHex = (value: string) => /^#?[0-9a-fA-F]{3}$|^#?[0-9a-fA-F]{6}$/.test(value.trim());
+
+  // Keep the free-text fields in step when settings are replaced from outside
+  // this panel (project restore, replay, MCP-driven generation).
+  useEffect(() => {
+    setPaletteText((settings.target_palette ?? []).join(', '));
+  }, [settings.target_palette]);
+  useEffect(() => {
+    const entry = settings.palette_remap ? Object.entries(settings.palette_remap)[0] : undefined;
+    setRemapFrom(entry?.[0] ?? '');
+    setRemapTo(entry?.[1] ?? '');
+  }, [settings.palette_remap]);
+
+  const commitRemap = (from: string, to: string) => {
+    if (isHex(from) && isHex(to)) {
+      updateSettings({ palette_remap: { [from.trim()]: to.trim() } });
+    } else if (!from.trim() && !to.trim()) {
+      updateSettings({ palette_remap: null });
+    }
+  };
 
   const active = providers.find((provider) => provider.id === providerId);
   const busy = ['connecting', 'queued', 'generating', 'continuing', 'validating'].includes(status);
@@ -294,6 +318,210 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                   checked={settings.accessible}
                   onChange={(value) => updateSettings({ accessible: value })}
                 />
+              </div>
+
+              <div className="border-t border-border pt-2">
+                <p className="vs-label mb-2">Vectorization</p>
+                <Field label="Shape density" hint={settings.shape_density ? `${settings.shape_density} of 16` : 'auto'}>
+                  <select
+                    aria-label="Shape density"
+                    value={settings.shape_density ?? ''}
+                    onChange={(event) =>
+                      updateSettings({ shape_density: event.target.value === '' ? null : Number(event.target.value) })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="">Auto</option>
+                    {Array.from({ length: 16 }, (_, index) => index + 1).map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Colour variety" hint={settings.color_variety ? `${settings.color_variety} of 8` : 'auto'}>
+                  <select
+                    aria-label="Colour variety"
+                    value={settings.color_variety ?? ''}
+                    onChange={(event) =>
+                      updateSettings({ color_variety: event.target.value === '' ? null : Number(event.target.value) })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="">Auto</option>
+                    {Array.from({ length: 8 }, (_, index) => index + 1).map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Curve policy">
+                  <select
+                    aria-label="Curve policy"
+                    value={settings.curve_policy}
+                    onChange={(event) =>
+                      updateSettings({ curve_policy: event.target.value as GenerationSettings['curve_policy'] })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="auto">Auto</option>
+                    <option value="smooth">Smooth Bezier</option>
+                    <option value="polygon">Straight lines only</option>
+                  </select>
+                </Field>
+                <Field label="Line-fit tolerance" hint="px">
+                  <select
+                    aria-label="Line fit tolerance"
+                    value={settings.line_fit_tolerance ?? ''}
+                    onChange={(event) =>
+                      updateSettings({
+                        line_fit_tolerance: event.target.value === '' ? null : Number(event.target.value),
+                      })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="">Auto</option>
+                    <option value={0.01}>0.01 — closest fit</option>
+                    <option value={0.03}>0.03</option>
+                    <option value={0.1}>0.10 — balanced</option>
+                    <option value={0.3}>0.30 — fewest nodes</option>
+                  </select>
+                </Field>
+                <Field label="Shape stacking">
+                  <select
+                    aria-label="Shape stacking"
+                    value={settings.shape_stacking}
+                    onChange={(event) =>
+                      updateSettings({ shape_stacking: event.target.value as GenerationSettings['shape_stacking'] })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="auto">Automatic</option>
+                    <option value="stacked">Stacked (overlap)</option>
+                    <option value="cutouts">Cut-outs (tile)</option>
+                  </select>
+                </Field>
+                <Field label="Group output by">
+                  <select
+                    aria-label="Group output by"
+                    value={settings.group_by}
+                    onChange={(event) => updateSettings({ group_by: event.target.value as GenerationSettings['group_by'] })}
+                    className="vs-input"
+                  >
+                    <option value="none">Leave structure</option>
+                    <option value="color">Colour</option>
+                    <option value="semantic">Semantic groups</option>
+                  </select>
+                </Field>
+                <Field label="Output mode">
+                  <select
+                    aria-label="Output mode"
+                    value={settings.output_mode}
+                    onChange={(event) =>
+                      updateSettings({ output_mode: event.target.value as GenerationSettings['output_mode'] })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="color">Full colour</option>
+                    <option value="grayscale">Grayscale</option>
+                    <option value="monochrome">Black &amp; white</option>
+                  </select>
+                </Field>
+                {settings.output_mode === 'monochrome' && (
+                  <Field label="B&amp;W threshold" hint={`${settings.monochrome_threshold ?? 0.5}`}>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      aria-label="Monochrome threshold"
+                      value={settings.monochrome_threshold ?? 0.5}
+                      onChange={(event) => updateSettings({ monochrome_threshold: Number(event.target.value) })}
+                      className="w-full accent-[var(--accent)]"
+                    />
+                  </Field>
+                )}
+                <Toggle
+                  label="Seam fill (close hairline gaps)"
+                  checked={settings.seam_fill}
+                  onChange={(value) => updateSettings({ seam_fill: value })}
+                />
+                <Toggle
+                  label="Snap edges to axes"
+                  checked={settings.snap_to_axis}
+                  onChange={(value) => updateSettings({ snap_to_axis: value })}
+                />
+                <Field label="Brand palette" hint="two or more hex colours">
+                  <input
+                    type="text"
+                    aria-label="Brand palette"
+                    placeholder="#1a73e8, #e8453c"
+                    value={paletteText}
+                    onChange={(event) => {
+                      setPaletteText(event.target.value);
+                      const entries = event.target.value
+                        .split(/[\s,]+/)
+                        .map((entry) => entry.trim())
+                        .filter((entry) => /^#?[0-9a-fA-F]{3}$|^#?[0-9a-fA-F]{6}$/.test(entry));
+                      updateSettings({ target_palette: entries.length >= 2 ? entries : null });
+                    }}
+                    className="vs-input"
+                  />
+                </Field>
+                {settings.target_palette && (
+                  <>
+                    <div className="flex gap-1" aria-label="Brand palette swatches">
+                      {settings.target_palette.map((colour) => (
+                        <span
+                          key={colour}
+                          title={colour}
+                          className="h-5 w-5 rounded-sm border border-border"
+                          style={{ background: colour.startsWith('#') ? colour : '#000' }}
+                        />
+                      ))}
+                    </div>
+                    <Field label="Palette tolerance" hint={`${settings.palette_tolerance}`}>
+                      <input
+                        type="range"
+                        min={0}
+                        max={2}
+                        step={0.1}
+                        aria-label="Palette tolerance"
+                        value={settings.palette_tolerance}
+                        onChange={(event) => updateSettings({ palette_tolerance: Number(event.target.value) })}
+                        className="w-full accent-[var(--accent)]"
+                      />
+                    </Field>
+                    <p className="text-micro text-muted">Snaps are measured in ΔE and reported in the certificate.</p>
+                  </>
+                )}
+                <Field label="Substitute colour" hint="from → to">
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      aria-label="Substitute from"
+                      placeholder="#ffffff"
+                      value={remapFrom}
+                      onChange={(event) => {
+                        setRemapFrom(event.target.value);
+                        commitRemap(event.target.value, remapTo);
+                      }}
+                      className="vs-input min-w-0 flex-1"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Substitute to"
+                      placeholder="#000000"
+                      value={remapTo}
+                      onChange={(event) => {
+                        setRemapTo(event.target.value);
+                        commitRemap(remapFrom, event.target.value);
+                      }}
+                      className="vs-input min-w-0 flex-1"
+                    />
+                  </div>
+                </Field>
               </div>
 
               <Field label="Detail preservation">

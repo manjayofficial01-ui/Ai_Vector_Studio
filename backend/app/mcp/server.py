@@ -23,7 +23,7 @@ from typing import Any, Callable, TextIO
 import httpx
 
 SERVER_NAME = "ai-vector-studio"
-SERVER_VERSION = "0.3.1"
+SERVER_VERSION = "0.3.2"
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
@@ -249,6 +249,30 @@ def tool_vectorize_image(client: BackendClient, args: dict[str, Any]) -> str:
         settings["optimize_preset"] = args["optimize_preset"]
     if args.get("accessible") is not None:
         settings["accessible"] = bool(args["accessible"])
+    # Vectorization controls (2026 competitive parity).
+    if args.get("shape_density") is not None:
+        settings["shape_density"] = int(args["shape_density"])
+    if args.get("color_variety") is not None:
+        settings["color_variety"] = int(args["color_variety"])
+    if args.get("curve_policy"):
+        settings["curve_policy"] = args["curve_policy"]
+    if args.get("line_fit_tolerance") is not None:
+        settings["line_fit_tolerance"] = float(args["line_fit_tolerance"])
+    if args.get("seam_fill") is not None:
+        settings["seam_fill"] = bool(args["seam_fill"])
+    if args.get("shape_stacking"):
+        settings["shape_stacking"] = args["shape_stacking"]
+    if args.get("group_by"):
+        settings["group_by"] = args["group_by"]
+    if args.get("output_mode"):
+        settings["output_mode"] = args["output_mode"]
+        if args.get("monochrome_threshold") is not None:
+            settings["monochrome_threshold"] = float(args["monochrome_threshold"])
+    if args.get("snap_to_axis") is not None:
+        settings["snap_to_axis"] = bool(args["snap_to_axis"])
+    if args.get("target_palette"):
+        settings["target_palette"] = [str(entry) for entry in args["target_palette"]]
+        settings["palette_tolerance"] = float(args.get("palette_tolerance") or 1.0)
 
     generation = client.request(
         "POST",
@@ -383,6 +407,38 @@ TOOLS: list[dict[str, Any]] = [
                 "color_mode": {"type": "string", "enum": ["unlimited", "max", "exact"]},
                 "optimize_preset": {"type": "string", "enum": ["none", "preserve", "balanced", "minimize"]},
                 "accessible": {"type": "boolean", "description": "Add role/title/desc semantics to the SVG"},
+                "shape_density": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16,
+                    "description": "Relative shape detail scale; 8 is neutral",
+                },
+                "color_variety": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Relative colour range scale; 4 is neutral",
+                },
+                "curve_policy": {"type": "string", "enum": ["auto", "polygon", "smooth"]},
+                "line_fit_tolerance": {
+                    "type": "number",
+                    "minimum": 0.001,
+                    "maximum": 1.0,
+                    "description": "Straight-line substitution tolerance in px; lower traces closer",
+                },
+                "seam_fill": {"type": "boolean", "description": "Close hairline gaps between adjacent regions"},
+                "shape_stacking": {"type": "string", "enum": ["auto", "stacked", "cutouts"]},
+                "group_by": {"type": "string", "enum": ["none", "color", "semantic"]},
+                "output_mode": {"type": "string", "enum": ["color", "grayscale", "monochrome"]},
+                "monochrome_threshold": {"type": "number", "minimum": 0, "maximum": 1},
+                "snap_to_axis": {"type": "boolean", "description": "Snap near-axis edges to exact horizontals/verticals"},
+                "target_palette": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 2,
+                    "description": "Brand colours as #rrggbb; paints snap to them within tolerance",
+                },
+                "palette_tolerance": {"type": "number", "minimum": 0, "maximum": 2, "default": 1.0},
                 "timeout_seconds": {"type": "number", "default": 300},
             },
             "required": ["image_path"],

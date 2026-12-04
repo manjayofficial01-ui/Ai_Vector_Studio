@@ -513,3 +513,158 @@ def _newly_identical_neighbours(before: str, after: str) -> int:
         if current[index] == current[index - 1] and previous[index] != previous[index - 1]:
             count += 1
     return count
+
+
+@dataclass
+class OutputModeResult:
+    svg: str
+    mode: str
+    converted: int = 0
+    divergence: str | None = None
+
+
+def enforce_output_mode(
+    svg: str,
+    mode: str,
+    threshold: float | None = None,
+) -> OutputModeResult:
+    """Deterministically convert every visible paint to grayscale or monochrome."""
+    if mode not in {"grayscale", "monochrome"}:
+        return OutputModeResult(svg=svg, mode=mode, converted=0)
+
+    root = parse_xml(svg)
+    declarations = collect_declarations(root)
+    thresh = 0.5 if threshold is None else max(0.0, min(1.0, float(threshold)))
+    converted = 0
+
+    for declaration in declarations:
+        r, g, b, a = declaration.rgba
+        if a == 0:
+            continue
+        lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+        if mode == "grayscale":
+            gray = max(0, min(255, int(round(lum * 255.0))))
+            new_rgba = (gray, gray, gray, a)
+        else:
+            bw = 255 if lum >= thresh else 0
+            new_rgba = (bw, bw, bw, a)
+        if new_rgba != declaration.rgba:
+            _rewrite(declaration, new_rgba)
+            converted += 1
+
+    if converted == 0:
+        return OutputModeResult(svg=svg, mode=mode, converted=0)
+
+    serialised = ET.tostring(root, encoding="unicode", short_empty_elements=True)
+    checked = sanitize_svg(serialised)
+    if checked.errors or not checked.svg:
+        return OutputModeResult(svg=svg, mode=mode, converted=0, divergence="rejected-by-sanitizer")
+    return OutputModeResult(svg=checked.svg, mode=mode, converted=converted)
+
+
+@dataclass
+class BrandPaletteResult:
+    svg: str
+    target: list[str] = field(default_factory=list)
+    snapped: int = 0
+    remapped: int = 0
+    unmatched: int = 0
+    mean_delta_e: float = 0.0
+    max_delta_e: float = 0.0
+    divergence: str | None = None
+
+
+def enforce_brand_palette(
+    svg: str,
+    target_palette: list[str],
+    tolerance: float = 1.0,
+    remap: dict[str, str] | None = None,
+) -> BrandPaletteResult:
+    """Snap paints to a supplied brand palette within ``tolerance`` and apply A->B remaps."""
+    normalized_targets: list[str] = []
+    target_rgbs: list[tuple[int, int, int]] = []
+    for entry in target_palette or []:
+        parsed = parse_paint(entry)
+        if parsed.kind == "color" and parsed.rgba is not None:
+            rgb = parsed.rgba[:3]
+            normalized_targets.append(_hex((*rgb, 255)))
+            target_rgbs.append(rgb)
+
+    remap_rgbs: dict[tuple[int, int, int], tuple[int, int, int]] = {}
+    for src, dst in (remap or {}).items():
+        p_src, p_dst = parse_paint(src), parse_paint(dst)
+        if (
+            p_src.kind == "color"
+            and p_src.rgba is not None
+            and p_dst.kind == "color"
+            and p_dst.rgba is not None
+        ):
+            remap_rgbs[p_src.rgba[:3]] = p_dst.rgba[:3]
+
+    if not target_rgbs and not remap_rgbs:
+        return BrandPaletteResult(svg=svg, target=normalized_targets)
+
+    max_de = float("inf") if tolerance >= 2.0 else max(0.0, float(tolerance)) * 50.0
+    root = parse_xml(svg)
+    declarations = collect_declarations(root)
+    snapped = 0
+    remapped = 0
+    unmatched = 0
+    deltas: list[float] = []
+
+    for declaration in declarations:
+        r, g, b, a = declaration.rgba
+        if a == 0:
+            continue
+        rgb = (r, g, b)
+
+        if rgb in remap_rgbs:
+            dst_rgb = remap_rgbs[rgb]
+            if dst_rgb != rgb:
+                _rewrite(declaration, (*dst_rgb, a))
+                remapped += 1
+            continue
+
+        if not target_rgbs:
+            continue
+
+        best_rgb = min(target_rgbs, key=lambda candidate: (_distance(rgb, candidate), candidate))
+        best_de = _distance(rgb, best_rgb)
+        if best_de == 0.0:
+            continue
+        if best_de <= max_de:
+            _rewrite(declaration, (*best_rgb, a))
+            snapped += 1
+            deltas.append(best_de)
+        else:
+            unmatched += 1
+
+    if snapped == 0 and remapped == 0:
+        return BrandPaletteResult(
+            svg=svg,
+            target=normalized_targets,
+            snapped=0,
+            remapped=0,
+            unmatched=unmatched,
+        )
+
+    serialised = ET.tostring(root, encoding="unicode", short_empty_elements=True)
+    checked = sanitize_svg(serialised)
+    if checked.errors or not checked.svg:
+        return BrandPaletteResult(
+            svg=svg,
+            target=normalized_targets,
+            divergence="rejected-by-sanitizer",
+        )
+
+    mean_de = round(sum(deltas) / len(deltas), 2) if deltas else 0.0
+    max_de_val = round(max(deltas), 2) if deltas else 0.0
+    return BrandPaletteResult(
+        svg=checked.svg,
+        target=normalized_targets,
+        snapped=snapped,
+        remapped=remapped,
+        unmatched=unmatched,
+        mean_delta_e=mean_de,
+        max_delta_e=max_de_val,
+    )

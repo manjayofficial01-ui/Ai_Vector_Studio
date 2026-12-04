@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +7,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  GripVertical,
   Lock,
   Search,
   Sparkles,
@@ -18,6 +19,7 @@ import { findLayer, useStudio } from '../store/useStudio';
 import {
   deleteElement,
   duplicateElement,
+  moveElement,
   renameElement,
   reorderElement,
   setAttributes,
@@ -28,42 +30,137 @@ import type { ArtifactCertificate, LayerNode } from '../types';
 import { api } from '../api/client';
 import { COLOR } from '../styles/colorTokens';
 
-function LayerRow({ node, depth }: { node: LayerNode; depth: number }) {
+type DropPosition = 'before' | 'after' | 'inside';
+type DropTarget = { id: string; position: DropPosition } | null;
+
+const CONTAINER_TAGS = new Set(['g', 'svg', 'defs', 'clipPath', 'mask', 'pattern', 'symbol']);
+
+interface LayerRowProps {
+  node: LayerNode;
+  depth: number;
+  parentHidden?: boolean;
+  draggingId: string | null;
+  dropTarget: DropTarget;
+  onDragStart: (id: string) => (event: DragEvent<HTMLDivElement>) => void;
+  onDragOver: (node: LayerNode) => (event: DragEvent<HTMLDivElement>) => void;
+  onDrop: (node: LayerNode) => (event: DragEvent<HTMLDivElement>) => void;
+  onDragEnd: () => void;
+}
+
+function LayerRow({
+  node,
+  depth,
+  parentHidden = false,
+  draggingId,
+  dropTarget,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+}: LayerRowProps) {
   const { selectedLayerId, selectLayer, applyEdit } = useStudio();
   const [expanded, setExpanded] = useState(depth < 2);
   const [locked, setLocked] = useState(false);
   const selected = selectedLayerId === node.id;
   const hasChildren = node.children.length > 0;
+  const effectivelyVisible = node.visible && !parentHidden;
+  const iconClass = selected ? 'text-accent-ink hover:bg-transparent hover:text-accent-ink' : '';
+  const drop = dropTarget?.id === node.id ? dropTarget.position : null;
+  const canDrag = depth > 0 && !locked;
 
   return (
     <div>
       <div
-        className={`group flex h-8 items-center gap-1 pr-1 text-dense ${selected ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-surface'}`}
-        style={{ paddingLeft: `${8 + depth * 16}px` }}
+        draggable={canDrag}
+        title={depth > 0 ? 'Drag to reorder or drop onto a group' : 'Root SVG container'}
+        onDragStart={canDrag ? onDragStart(node.id) : undefined}
+        onDragOver={onDragOver(node)}
+        onDrop={onDrop(node)}
+        onDragEnd={onDragEnd}
+        className={`group flex h-8 select-none items-center gap-1 pr-1 text-dense transition-opacity ${
+          selected
+            ? 'bg-accent text-accent-ink'
+            : effectivelyVisible
+              ? 'text-ink hover:bg-surface'
+              : 'text-muted hover:bg-surface'
+        }`}
+        style={{
+          paddingLeft: `${8 + depth * 16}px`,
+          opacity: draggingId === node.id ? 0.5 : effectivelyVisible ? 1 : 0.65,
+          boxShadow: drop === 'before'
+            ? 'inset 0 2px 0 var(--accent)'
+            : drop === 'after'
+              ? 'inset 0 -2px 0 var(--accent)'
+              : drop === 'inside'
+                ? 'inset 0 0 0 2px var(--accent)'
+                : undefined,
+        }}
       >
+        <span
+          aria-hidden="true"
+          className={`shrink-0 ${canDrag ? 'cursor-grab' : 'opacity-30'} ${selected ? 'text-accent-ink' : 'text-muted'}`}
+        >
+          <GripVertical size={14} strokeWidth={1.75} />
+        </span>
         <button
           type="button"
+          draggable={false}
           aria-label={expanded ? 'Collapse group' : 'Expand group'}
+          onMouseDown={(event) => event.stopPropagation()}
           onClick={() => setExpanded((value) => !value)}
-          className={`flex h-5 w-5 items-center justify-center ${hasChildren ? '' : 'invisible'}`}
+          className={`flex h-5 w-5 shrink-0 items-center justify-center ${hasChildren ? '' : 'invisible'}`}
         >
           {expanded ? <ChevronDown size={16} strokeWidth={1.75} /> : <ChevronRight size={16} strokeWidth={1.75} />}
         </button>
-        <button type="button" onClick={() => selectLayer(node.id)} className="min-w-0 flex-1 truncate text-left">
+        <span
+          role="button"
+          tabIndex={0}
+          aria-label={`Select ${node.name}`}
+          onClick={() => selectLayer(node.id)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              selectLayer(node.id);
+            }
+          }}
+          className={`min-w-0 flex-1 cursor-pointer truncate text-left ${!effectivelyVisible && !selected ? 'line-through decoration-muted/60' : ''}`}
+        >
           {node.name}
-        </button>
+        </span>
         <IconButton
+          draggable={false}
           label={node.visible ? 'Hide layer' : 'Show layer'}
+          onMouseDown={(event) => event.stopPropagation()}
           onClick={() => applyEdit((svg) => setVisibility(svg, node.id, !node.visible))}
-          className="h-6 w-6 after:-inset-2.5"
+          className={`h-6 w-6 after:-inset-2.5 ${iconClass}`}
         >
           {node.visible ? <Eye size={16} strokeWidth={1.75} /> : <EyeOff size={16} strokeWidth={1.75} />}
         </IconButton>
-        <IconButton label={locked ? 'Unlock layer' : 'Lock layer'} onClick={() => setLocked((value) => !value)} className="h-6 w-6 after:-inset-2.5" active={locked}>
+        <IconButton
+          draggable={false}
+          label={locked ? 'Unlock layer' : 'Lock layer'}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={() => setLocked((value) => !value)}
+          className={`h-6 w-6 after:-inset-2.5 ${iconClass}`}
+          active={locked}
+        >
           {locked ? <Lock size={16} strokeWidth={1.75} /> : <Unlock size={16} strokeWidth={1.75} />}
         </IconButton>
       </div>
-      {expanded && node.children.map((child) => <LayerRow key={child.id} node={child} depth={depth + 1} />)}
+      {expanded && node.children.map((child) => (
+        <LayerRow
+          key={child.id}
+          node={child}
+          depth={depth + 1}
+          parentHidden={!effectivelyVisible}
+          draggingId={draggingId}
+          dropTarget={dropTarget}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          onDragEnd={onDragEnd}
+        />
+      ))}
     </div>
   );
 }
@@ -91,7 +188,7 @@ function CertificatePanel({ certificate }: { certificate: ArtifactCertificate | 
   if (!certificate) {
     return <p className="text-caption text-muted">Generate a vector to inspect its measured artifact certificate.</p>;
   }
-  const { colors, geometry, effects, vector, palette, optimization, fidelity } = certificate;
+  const { colors, geometry, effects, vector, palette, optimization, fidelity, output } = certificate;
 
   return (
     <div className="space-y-2 text-caption">
@@ -106,6 +203,20 @@ function CertificatePanel({ certificate }: { certificate: ArtifactCertificate | 
         label="True vector"
         value={vector.true_vector ? 'yes' : 'no'}
         tone={vector.true_vector ? 'success' : 'warning'}
+      />
+      <Metric
+        label="Stacking"
+        value={
+          geometry.stacking === 'unknown'
+            ? '—'
+            : `${geometry.stacking} · ${geometry.overlap_index.toFixed(2)}×`
+        }
+        tone={geometry.viewbox_consistent ? undefined : 'warning'}
+      />
+      <Metric
+        label="ViewBox"
+        value={geometry.viewbox_consistent ? (geometry.viewbox ?? 'derived') : 'aspect mismatch'}
+        tone={geometry.viewbox_consistent ? undefined : 'warning'}
       />
       <div className="flex flex-wrap gap-1 pt-1" aria-label="Measured palette">
         {colors.palette.slice(0, 12).map((entry) => (
@@ -125,8 +236,46 @@ function CertificatePanel({ certificate }: { certificate: ArtifactCertificate | 
           <Metric label="Opaque colours" value={`${palette.before} → ${palette.after}`} />
           <Metric label="Mean ΔE" value={palette.mean_delta_e.toFixed(1)} />
           <Metric label="Max ΔE" value={palette.max_delta_e.toFixed(1)} />
+          <Metric label="Mean ΔE2000" value={palette.mean_delta_e_2000.toFixed(2)} />
+          <Metric label="Max ΔE2000" value={palette.max_delta_e_2000.toFixed(2)} />
           <Metric label="Collapsed gradients" value={`${palette.collapsed_gradients}`} tone={palette.collapsed_gradients ? 'warning' : undefined} />
           {palette.divergence && <Metric label="Divergence" value={palette.divergence} tone="warning" />}
+        </div>
+      )}
+
+      {output && (output.mode !== 'color' || output.target_palette.length > 0 || output.target_remapped > 0) && (
+        <div className="border-t border-border pt-2">
+          <p className="vs-label mb-1">Output pass</p>
+          <Metric label="Mode" value={output.mode} />
+          {output.mode !== 'color' && <Metric label="Paints converted" value={`${output.converted}`} />}
+          {output.target_palette.length > 0 && (
+            <>
+              <Metric
+                label="Brand match"
+                value={`${output.target_snapped} snapped · ${output.target_remapped} remapped`}
+              />
+              <Metric
+                label="Brand ΔE"
+                value={`${output.target_delta_e_mean.toFixed(1)} mean · ${output.target_delta_e_max.toFixed(1)} max`}
+              />
+              {output.target_unmatched > 0 && (
+                <Metric label="Outside tolerance" value={`${output.target_unmatched}`} tone="warning" />
+              )}
+              <div className="flex flex-wrap gap-1" aria-label="Target palette">
+                {output.target_palette.map((colour) => (
+                  <span
+                    key={colour}
+                    title={colour}
+                    className="h-4 w-4 rounded-sm border border-border"
+                    style={{ background: colour }}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          {output.target_remapped > 0 && output.target_palette.length === 0 && (
+            <Metric label="Colours substituted" value={`${output.target_remapped}`} />
+          )}
         </div>
       )}
 
@@ -168,6 +317,7 @@ export function RightSidebar() {
     validation,
     certificate,
     applyEdit,
+    applySvg,
     selectLayer,
     optimizedSvg,
     setOptimizedSvg,
@@ -176,6 +326,10 @@ export function RightSidebar() {
   const [query, setQuery] = useState('');
   const [preset, setPreset] = useState<'preserve' | 'balanced' | 'minimize'>('balanced');
   const [optimizing, setOptimizing] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const dropTargetRef = useRef<DropTarget>(null);
 
   const selected = findLayer(layers?.tree ?? null, selectedLayerId);
   const document = finalSvg || previewSvg;
@@ -191,6 +345,59 @@ export function RightSidebar() {
   const update = (attributes: Record<string, string>) => {
     if (!selected) return;
     applyEdit((svg) => setAttributes(svg, selected.id, attributes));
+  };
+
+  const resolveDropPosition = (node: LayerNode, event: DragEvent<HTMLDivElement>): DropPosition => {
+    if (node.tag === 'svg') return 'inside';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const clientY = event.clientY;
+    if (typeof clientY !== 'number' || !Number.isFinite(clientY) || rect.height <= 0) {
+      return dropTargetRef.current?.id === node.id ? dropTargetRef.current.position : 'before';
+    }
+    const offset = clientY - rect.top;
+    if (CONTAINER_TAGS.has(node.tag)) {
+      if (offset < rect.height * 0.25) return 'before';
+      if (offset > rect.height * 0.75) return 'after';
+      return 'inside';
+    }
+    return offset < rect.height / 2 ? 'before' : 'after';
+  };
+
+  const onDragStart = (id: string) => (event: DragEvent<HTMLDivElement>) => {
+    draggingIdRef.current = id;
+    setDraggingId(id);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', id);
+  };
+  const onDragOver = (node: LayerNode) => (event: DragEvent<HTMLDivElement>) => {
+    const activeId = draggingIdRef.current || draggingId;
+    if (!activeId || activeId === node.id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const position = resolveDropPosition(node, event);
+    const next: DropTarget = { id: node.id, position };
+    dropTargetRef.current = next;
+    setDropTarget((current) =>
+      current?.id === node.id && current.position === position ? current : next,
+    );
+  };
+  const onDrop = (node: LayerNode) => (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const sourceId = draggingIdRef.current || draggingId || event.dataTransfer.getData('text/plain');
+    const position = resolveDropPosition(node, event);
+    if (sourceId && sourceId !== node.id) {
+      applyEdit((svg) => moveElement(svg, sourceId, node.id, position));
+    }
+    draggingIdRef.current = null;
+    dropTargetRef.current = null;
+    setDraggingId(null);
+    setDropTarget(null);
+  };
+  const onDragEnd = () => {
+    draggingIdRef.current = null;
+    dropTargetRef.current = null;
+    setDraggingId(null);
+    setDropTarget(null);
   };
 
   const runOptimize = async () => {
@@ -222,7 +429,16 @@ export function RightSidebar() {
         </div>
         <div className="-mx-1 max-h-64 overflow-y-auto rounded-sm border border-border bg-canvas py-1">
           {tree ? (
-            <LayerRow node={tree} depth={0} />
+            <LayerRow
+              node={tree}
+              depth={0}
+              draggingId={draggingId}
+              dropTarget={dropTarget}
+              onDragStart={onDragStart}
+              onDragOver={onDragOver}
+              onDrop={onDrop}
+              onDragEnd={onDragEnd}
+            />
           ) : (
             <p className="px-3 py-4 text-center text-caption text-muted">No semantic layers yet</p>
           )}
@@ -236,9 +452,11 @@ export function RightSidebar() {
               <input
                 className="vs-input"
                 value={selected.name}
-                onChange={(event) =>
-                  applyEdit((svg) => renameElement(svg, selected.id, event.target.value))
-                }
+                onChange={(event) => {
+                  const name = event.target.value;
+                  const nextId = name.trim().replace(/[^A-Za-z0-9_-]+/g, '-');
+                  applyEdit((svg) => renameElement(svg, selected.id, name), nextId || undefined);
+                }}
               />
             </Field>
             <div className="grid grid-cols-2 gap-2">
@@ -363,7 +581,7 @@ export function RightSidebar() {
           </Button>
         </div>
         {optimizedSvg && (
-          <Button className="mt-2 w-full" onClick={() => useStudio.getState().setFinalSvg(optimizedSvg)}>
+          <Button className="mt-2 w-full" onClick={() => applySvg(optimizedSvg)}>
             Apply optimized version
           </Button>
         )}

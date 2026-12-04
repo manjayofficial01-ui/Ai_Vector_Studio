@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildSceneTree,
   deleteElement,
   duplicateElement,
   ensureStableIds,
   isValidSvg,
+  moveElement,
   renameElement,
   reorderElement,
   setAttributes,
@@ -41,6 +43,34 @@ describe('SVG editor engine', () => {
     const next = renameElement(source, 'g', 'main-gradient');
     expect(next).toContain('id="main-gradient"');
     expect(next).toContain('url(#main-gradient)');
+  });
+
+  it('shows a layer that was hidden through visibility, display, or inline style', () => {
+    const hidden = setVisibility('<svg xmlns="http://www.w3.org/2000/svg"><rect id="r" visibility="hidden"/></svg>', 'r', false);
+    expect(hidden).toContain('display="none"');
+    const shown = setVisibility(hidden, 'r', true);
+    expect(shown).not.toContain('display="none"');
+    expect(shown).not.toContain('visibility="hidden"');
+
+    const styledHidden = '<svg xmlns="http://www.w3.org/2000/svg"><rect id="r" style="fill: red; display: none"/></svg>';
+    expect(buildSceneTree(styledHidden)?.tree.children[0].visible).toBe(false);
+    const styledShown = setVisibility(styledHidden, 'r', true);
+    expect(buildSceneTree(styledShown)?.tree.children[0].visible).toBe(true);
+    expect(styledShown).toContain('fill: red');
+  });
+
+  it('moves a layer before, after, or inside another layer without corrupting ancestors', () => {
+    const source = '<svg xmlns="http://www.w3.org/2000/svg" id="svg-root"><g id="g"><rect id="a"/><rect id="b"/><rect id="c"/></g><g id="g2"/></svg>';
+    const before = moveElement(source, 'c', 'a', 'before');
+    expect(before.indexOf('id="c"')).toBeLessThan(before.indexOf('id="a"'));
+    const after = moveElement(source, 'a', 'c', 'after');
+    expect(after.indexOf('id="a"')).toBeGreaterThan(after.indexOf('id="c"'));
+    const crossGroup = moveElement(source, 'a', 'g2', 'inside');
+    expect(crossGroup).toMatch(/<g id="g2"><rect id="a"\s*\/><\/g>/);
+    // Moving before/after root or moving an ancestor into its descendant is rejected.
+    expect(moveElement(source, 'a', 'svg-root', 'after')).toBe(source);
+    expect(moveElement(source, 'g', 'a', 'after')).toBe(source);
+    expect(isValidSvg(before)).toBe(true);
   });
 
   it('supports visibility, text, reordering, duplication and deletion', () => {

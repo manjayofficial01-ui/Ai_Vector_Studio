@@ -57,6 +57,7 @@ ALLOWED_ATTRIBUTES = frozenset(
         "stdDeviation", "dx", "dy", "in", "in2", "mode", "type",
         "values", "tableValues", "slope", "intercept", "amplitude",
         "exponent", "result", "href", "role", "aria-label", "target",
+        "aria-labelledby", "aria-describedby", "focusable",
         "refX", "refY", "markerWidth", "markerHeight", "orient",
         "markerUnits", "startOffset", "method",
     }

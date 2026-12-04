@@ -102,6 +102,116 @@ MODE_TEMPERATURE = {
 }
 
 
+def _vectorization_guidance(settings: GenerationSettings) -> str:
+    """Relative-scale and structure vocabulary for the 2026 control surface.
+
+    These are phrased as RELATIVE instructions because that is how the
+    controls are defined (Ideogram: shape density 1-16, colour variety 1-8);
+    the palette count itself is still enforced deterministically afterwards.
+    """
+    parts: list[str] = []
+
+    if settings.shape_density:
+        if settings.shape_density >= 12:
+            parts.append(
+                "Shape density: high. Decompose the subject into many well-formed "
+                "shapes and keep fine structural detail."
+            )
+        elif settings.shape_density <= 4:
+            parts.append(
+                "Shape density: low. Prefer few, large, clean shapes and merge "
+                "adjacent detail into single paths."
+            )
+        else:
+            parts.append("Shape density: medium. Balance structural detail against path economy.")
+
+    if settings.color_variety:
+        if settings.color_variety >= 7:
+            parts.append("Colour variety: wide. Use a rich range of distinct hues and tones.")
+        elif settings.color_variety <= 3:
+            parts.append(
+                "Colour variety: narrow. Restrict yourself to a small, restrained set "
+                "of closely related hues."
+            )
+        else:
+            parts.append("Colour variety: moderate. Use a balanced set of hues and tones.")
+
+    if settings.curve_policy == "polygon":
+        parts.append(
+            "Curve policy: polygonal. Express every boundary with straight line "
+            "segments only; do not emit Bezier control points."
+        )
+    elif settings.curve_policy == "smooth":
+        parts.append(
+            "Curve policy: smooth. Express boundaries with cubic Bezier curves; "
+            "avoid flattening gentle runs into straight lines."
+        )
+
+    if settings.line_fit_tolerance is not None:
+        if settings.line_fit_tolerance <= 0.05:
+            parts.append(
+                f"Line-fit tolerance: {settings.line_fit_tolerance} px. Trace closely; "
+                "substitute a straight line only where the curve is genuinely flat."
+            )
+        elif settings.line_fit_tolerance >= 0.2:
+            parts.append(
+                f"Line-fit tolerance: {settings.line_fit_tolerance} px. Simplify aggressively: "
+                "replace near-straight runs with straight lines to save nodes."
+            )
+
+    if settings.shape_stacking == "cutouts":
+        parts.append(
+            "Shape stacking: cut-outs. Clip each region so shapes tile without "
+            "overlapping; no shape should be hidden beneath another."
+        )
+    elif settings.shape_stacking == "stacked":
+        parts.append(
+            "Shape stacking: stacked. Layer shapes back to front and let foreground "
+            "shapes overlap the ones behind them."
+        )
+
+    if settings.seam_fill is False:
+        parts.append("Close hairline gaps between adjacent regions with clean abutting edges.")
+
+    if settings.snap_to_axis:
+        parts.append(
+            "Snap near-horizontal and near-vertical edges exactly to the horizontal "
+            "and vertical axes."
+        )
+
+    if settings.group_by == "color":
+        parts.append("Group adjacent shapes that share a fill colour into a single <g> element.")
+    elif settings.group_by == "semantic":
+        parts.append(
+            "Give every top-level group a meaningful id and keep related shapes "
+            "together inside it."
+        )
+
+    if settings.output_mode == "grayscale":
+        parts.append(
+            "Output mode: grayscale. Every fill, stroke and gradient stop must be a "
+            "neutral gray with equal red, green and blue channels."
+        )
+    elif settings.output_mode == "monochrome":
+        threshold = settings.monochrome_threshold
+        hint = f" with a threshold of {threshold}" if threshold is not None else ""
+        parts.append(
+            "Output mode: monochrome. Use only pure black (#000000) and pure white "
+            f"(#ffffff) fills and strokes{hint}; no grays."
+        )
+
+    if settings.target_palette:
+        swatches = ", ".join(settings.target_palette)
+        parts.append(
+            f"Brand palette: use ONLY these colours where they match the reference - {swatches}."
+        )
+    if settings.palette_remap:
+        pairs = ", ".join(f"{source} as {target}" for source, target in settings.palette_remap.items())
+        parts.append(f"Colour substitution: render {pairs}.")
+
+    return (" " + " ".join(parts)) if parts else ""
+
+
 @dataclass
 class PromptBundle:
     system_prompt: str
@@ -153,6 +263,7 @@ def build_prompts(
         guidance += f" Background treatment: {settings.background_treatment}."
     if settings.coordinate_precision:
         guidance += f" Coordinate precision: {settings.coordinate_precision} decimal places."
+    guidance += _vectorization_guidance(settings)
 
     user = (
         "Reconstruct the supplied image as one complete, self-contained SVG document. "

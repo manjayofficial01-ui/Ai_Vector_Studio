@@ -25,6 +25,14 @@ def ensure_accessibility(svg: str, title: str | None = None, desc: str | None = 
     """Return ``(svg, changes)`` with ``role``, a ``<title>`` and a ``<desc>`` present.
 
     Existing content is never overwritten; only missing pieces are added.
+
+    Beyond the three basics this wires the W3C SVG Accessibility API Mappings
+    (WD, 12 Oct 2026) requirements: each injected ``<title>``/``<desc>`` gets a
+    stable ``id`` and the root references it through ``aria-labelledby`` /
+    ``aria-describedby``, so the accessible name survives even where a host
+    does not map a direct ``title`` child. ``focusable="false"`` stops legacy
+    hosts from placing a non-interactive graphic in the tab order. An existing
+    author-supplied ``aria-label`` always wins and is left untouched.
     """
     root = parse_xml(svg)
     changes: list[str] = []
@@ -50,6 +58,20 @@ def ensure_accessibility(svg: str, title: str | None = None, desc: str | None = 
         desc_element.text = desc.strip()
         changes.append("Filled desc")
 
+    # Stable id + explicit ARIA wiring for the injected semantics.
+    title_id = _ensure_reference_id(root, title_element, "vs-title", changes)
+    desc_id = _ensure_reference_id(root, desc_element, "vs-desc", changes)
+
+    if not root.get("aria-label") and title_id and root.get("aria-labelledby") != title_id:
+        root.set("aria-labelledby", title_id)
+        changes.append("Added aria-labelledby")
+    if not root.get("aria-label") and desc_id and root.get("aria-describedby") != desc_id:
+        root.set("aria-describedby", desc_id)
+        changes.append("Added aria-describedby")
+    if root.get("focusable") is None:
+        root.set("focusable", "false")
+        changes.append("Added focusable=false")
+
     if not changes:
         return svg, changes
     serialised = ET.tostring(root, encoding="unicode", short_empty_elements=True)
@@ -57,6 +79,26 @@ def ensure_accessibility(svg: str, title: str | None = None, desc: str | None = 
     if checked.errors or not checked.svg:
         return svg, ["Accessibility pass rejected by sanitizer; original kept"]
     return checked.svg, changes
+
+
+def _ensure_reference_id(
+    root: ET.Element, element: ET.Element | None, fallback: str, changes: list[str]
+) -> str | None:
+    """Give an element a unique ``id`` so the root can reference it; return it."""
+    if element is None:
+        return None
+    existing = element.get("id")
+    if existing:
+        return existing
+    candidate = fallback
+    taken = {e.get("id") for e in root.iter() if e.get("id")}
+    suffix = 1
+    while candidate in taken:
+        suffix += 1
+        candidate = f"{fallback}-{suffix}"
+    element.set("id", candidate)
+    changes.append(f"Added id to {localname(element.tag)}")
+    return candidate
 
 
 def describe_artifact(title_source: str, certificate: object, mode: str) -> str:

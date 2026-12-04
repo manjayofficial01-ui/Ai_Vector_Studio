@@ -4,11 +4,20 @@ Order matters and each step is justified:
 
 1. **Optimise** geometry first so the palette is validated against the
    geometry that will actually ship (the research's own instruction).
-2. **Enforce the palette** deterministically; report the cost.
-3. **Accessibility** after optimisation, because the ``minimize`` preset
+2. **Geometry cleanup** (seam filling, axis snapping, duplicate merging,
+   viewBox normalisation, regrouping) — pure structure, so it runs before
+   anything measures colour.
+3. **Output mode** (grayscale / monochrome) — converts every paint, so it must
+   precede any colour counting.
+4. **Brand palette** — snaps paints to a supplied target set. Applied before
+   the count contract because snapping can only ever reduce the number of
+   distinct colours, never increase it.
+5. **Enforce the palette** deterministically; report the cost. This is the
+   hard contract and it always runs last of the colour passes.
+6. **Accessibility** after optimisation, because the ``minimize`` preset
    strips ``title``/``desc`` and the two must not fight.
-4. **Provenance** so the export can be traced to its run.
-5. **Measure** last, on the final bytes, so the certificate describes what
+7. **Provenance** so the export can be traced to its run.
+8. **Measure** last, on the final bytes, so the certificate describes what
    is published rather than what was requested.
 
 Every step receives sanitized SVG and returns sanitized SVG; if any step
@@ -27,12 +36,26 @@ from app.engines.artifact import (
     ArtifactCertificate,
     FidelityReport,
     OptimizationReport,
+    OutputReport,
     PaletteReport,
+    delta_e_2000,
     measure,
     measure_with_fidelity,
 )
+from app.engines.geometry import (
+    close_seams,
+    merge_duplicates,
+    normalize_viewbox,
+    regroup,
+    snap_to_axis,
+)
 from app.engines.optimization import optimize
-from app.engines.palette import PaletteResult, enforce_palette
+from app.engines.palette import (
+    PaletteResult,
+    enforce_brand_palette,
+    enforce_output_mode,
+    enforce_palette,
+)
 from app.engines.provenance import CERTIFICATE_ID, PROVENANCE_ID, attach_metadata
 from app.engines.svg_security import sanitize_svg
 from app.models.schemas import GenerationSettings
@@ -45,7 +68,30 @@ class AssuranceOutcome:
     warnings: list[str] = field(default_factory=list)
 
 
+def _hex_rgb(value: str) -> tuple[int, int, int] | None:
+    raw = value.strip().lstrip("#")
+    if len(raw) == 3:
+        raw = "".join(c * 2 for c in raw)
+    if len(raw) != 6 or any(c not in "0123456789abcdefABCDEF" for c in raw):
+        return None
+    return int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16)
+
+
+def _delta_e_2000_pairs(merged: list[dict[str, Any]]) -> tuple[float, float]:
+    """CIEDE2000 over the same merge pairs CIE76 already reports."""
+    values: list[float] = []
+    for entry in merged:
+        source, target = _hex_rgb(str(entry.get("from", ""))), _hex_rgb(str(entry.get("to", "")))
+        if source is None or target is None:
+            continue
+        values.append(delta_e_2000(source, target))
+    if not values:
+        return 0.0, 0.0
+    return round(sum(values) / len(values), 4), round(max(values), 4)
+
+
 def _palette_report(result: PaletteResult, certificate: ArtifactCertificate) -> PaletteReport:
+    mean_2000, max_2000 = _delta_e_2000_pairs(result.merged)
     return PaletteReport(
         requested=result.requested,
         mode=result.mode,
@@ -59,6 +105,8 @@ def _palette_report(result: PaletteResult, certificate: ArtifactCertificate) -> 
         redundant_boundaries=result.redundant_neighbours,
         mean_delta_e=result.mean_delta_e,
         max_delta_e=result.max_delta_e,
+        mean_delta_e_2000=mean_2000,
+        max_delta_e_2000=max_2000,
         divergence=result.divergence,
     )
 
@@ -97,7 +145,70 @@ def assure(
                 changes=list(result["changes"]),
             )
 
-    # 2. Palette enforcement (deterministic guarantee, not a prompt request).
+    # 2. Geometry cleanup (seam filling, axis snapping, duplicate merging,
+    #    viewBox normalisation, regrouping) — pure structure before colour passes.
+    geometry_passes = []
+    if settings.seam_fill:
+        geometry_passes.append(close_seams(current))
+    if settings.snap_to_axis:
+        geometry_passes.append(snap_to_axis(current))
+    geometry_passes.append(merge_duplicates(current))
+    geometry_passes.append(normalize_viewbox(current))
+    if settings.group_by in {"color", "semantic"}:
+        geometry_passes.append(regroup(current, settings.group_by))
+
+    for geom_result in geometry_passes:
+        if geom_result.divergence == "rejected-by-sanitizer":
+            warnings.append("Geometry cleanup rejected by security boundary; original geometry kept")
+        elif geom_result.svg != current:
+            current = geom_result.svg
+
+    # 3. Output mode (grayscale / monochrome) — converts every paint, so it
+    #    must run before anything counts colours.
+    output = OutputReport(mode=settings.output_mode or "color")
+    if settings.output_mode in {"grayscale", "monochrome"}:
+        mode_result = enforce_output_mode(current, settings.output_mode, settings.monochrome_threshold)
+        if mode_result.divergence == "rejected-by-sanitizer":
+            warnings.append("Output mode rejected by security boundary; original colours kept")
+        else:
+            current = mode_result.svg
+            output.converted = mode_result.converted
+
+    # 3. Brand palette — snap/remap towards a supplied target set. Snapping can
+    #    only reduce the number of distinct colours, which is why it precedes
+    #    the count contract rather than following it.
+    if settings.target_palette:
+        brand = enforce_brand_palette(
+            current,
+            settings.target_palette,
+            settings.palette_tolerance,
+            settings.palette_remap,
+        )
+        if brand.divergence == "rejected-by-sanitizer":
+            warnings.append("Brand palette rejected by security boundary; original colours kept")
+        else:
+            current = brand.svg
+            output.target_palette = list(brand.target)
+            output.target_snapped = brand.snapped
+            output.target_remapped = brand.remapped
+            output.target_unmatched = brand.unmatched
+            output.target_delta_e_mean = brand.mean_delta_e
+            output.target_delta_e_max = brand.max_delta_e
+            output.tolerance = settings.palette_tolerance
+            if brand.unmatched:
+                warnings.append(
+                    f"{brand.unmatched} colours were left untouched: none of the target "
+                    f"palette sits within tolerance {settings.palette_tolerance}"
+                )
+    elif settings.palette_remap:
+        brand = enforce_brand_palette(current, [], settings.palette_tolerance, settings.palette_remap)
+        if brand.divergence == "rejected-by-sanitizer":
+            warnings.append("Colour substitution rejected by security boundary; original colours kept")
+        else:
+            current = brand.svg
+            output.target_remapped = brand.remapped
+
+    # 4. Palette enforcement (deterministic guarantee, not a prompt request).
     palette: PaletteReport | None = None
     if settings.color_mode != "unlimited" and settings.color_count:
         result = enforce_palette(
@@ -125,7 +236,7 @@ def assure(
                     f"Source has only {result.after_opaque} distinct colours; exact target {settings.color_count} not reachable"
                 )
 
-    # 3. Accessibility semantics (opt-out leaves the document untouched).
+    # 5. Accessibility semantics (opt-out leaves the document untouched).
     interim = measure(current)
     if settings.accessible:
         description = describe_artifact(source_label, interim, settings.mode)
@@ -133,11 +244,11 @@ def assure(
         if any("rejected" in change for change in changes):
             warnings.append("Accessibility pass rejected by security boundary")
 
-    # 4. Provenance (identifiers and digests only; never credentials).
+    # 6. Provenance (identifiers and digests only; never credentials).
     if provenance:
         current = attach_metadata(current, [(PROVENANCE_ID, json.dumps(provenance, sort_keys=True))])
 
-    # 5. Final boundary and measurement of the published bytes.
+    # 7. Final boundary and measurement of the published bytes.
     checked = sanitize_svg(current)
     if checked.errors or not checked.svg:
         warnings.append("Assurance output rejected by security boundary; pre-assurance artifact published")
@@ -145,10 +256,12 @@ def assure(
         # Reports describe the published bytes, not work that was discarded.
         optimization = None
         palette = None
+        output = OutputReport()
 
     certificate = measure(current) if fidelity else measure_with_fidelity(current, reference_path)
     certificate.optimization = optimization
     certificate.palette = palette
+    certificate.output = output
     if fidelity is not None:  # an explicit report wins over measuring the reference
         certificate.fidelity = fidelity
     certificate.warnings = list(warnings)

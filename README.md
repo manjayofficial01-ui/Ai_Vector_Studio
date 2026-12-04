@@ -3,7 +3,7 @@
 Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.3.1-blue)
+![Version](https://img.shields.io/badge/version-0.3.2-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
@@ -38,16 +38,16 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.3.1.exe` (138.9 MB) from the [v0.3.1 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.1).
+1. Download `Ai_Vector_Studio.Setup.0.3.2.exe` (139.1 MB) from the [v0.3.2 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.2).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
 The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
 
-SHA-256 for the 0.3.1 installer:
+SHA-256 for the 0.3.2 installer:
 
 ```text
-27aa37e4927b5bb49052b44e537d7f5241b090c8922322f0d125df0327534183
+b4a6b652bd1c3604bbbc05b1beb4a0bea0f48c50ca5b11f561d5bff6c0abcdc3
 ```
 
 ### Run from source

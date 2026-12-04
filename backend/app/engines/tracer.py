@@ -9,7 +9,7 @@ corner-preserving Catmull-Rom cubic Bezier curve fitting.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,8 @@ class TraceConfig:
     corner_angle_deg: float
     precision: int
     seam_stroke_px: float
+    curve_policy: str = "auto"
+    line_fit_tol_deg: float = 3.5
 
 
 def _analyze_image_complexity(image: Image.Image) -> tuple[bool, int]:
@@ -134,8 +136,51 @@ def _resolve_config(image: Image.Image, settings: GenerationSettings) -> TraceCo
     if settings.color_simplification and settings.color_mode == "unlimited":
         cfg = TraceConfig(**{**cfg.__dict__, "colors": max(6, round(cfg.colors * 0.6))})
 
+    cfg = _apply_vectorization_controls(cfg, settings)
+
     if settings.color_mode != "unlimited" and settings.color_count:
+        # The artifact contract wins over every relative control above.
         cfg = TraceConfig(**{**cfg.__dict__, "colors": max(2, min(256, int(settings.color_count)))})
+
+    return cfg
+
+
+def _apply_vectorization_controls(cfg: TraceConfig, settings: GenerationSettings) -> TraceConfig:
+    """Honour the 2026 competitive controls.
+
+    ``shape_density`` (1-16) and ``color_variety`` (1-8) are RELATIVE scalars
+    with a neutral midpoint, exactly as Ideogram documents them: 8 and 4 leave
+    the profile untouched. ``curve_policy`` and ``line_fit_tolerance`` follow
+    Vectorizer.AI's curve-policy / line-fit model, expressed as a single
+    policy plus a distance tolerance rather than three independent booleans.
+    """
+    if settings.shape_density:
+        factor = max(0.05, settings.shape_density / 8.0)
+        cfg = replace(
+            cfg,
+            min_area=max(2, round(cfg.min_area / factor)),
+            simplify_eps=max(0.25, min(3.0, cfg.simplify_eps / math.sqrt(factor))),
+            colors=max(2, min(256, round(cfg.colors * math.sqrt(factor)))),
+        )
+
+    if settings.color_variety:
+        factor = max(0.05, settings.color_variety / 4.0)
+        cfg = replace(cfg, colors=max(2, min(256, round(cfg.colors * factor))))
+
+    if settings.curve_policy in {"polygon", "smooth"}:
+        cfg = replace(cfg, curve_policy=settings.curve_policy)
+
+    if settings.line_fit_tolerance is not None:
+        # 0.1 px is the neutral preset. A tighter tolerance demands a closer
+        # fit (fewer straight-line substitutions); a looser one permits more
+        # lines and therefore fewer nodes.
+        cfg = replace(
+            cfg,
+            line_fit_tol_deg=max(0.5, min(25.0, 3.5 * (settings.line_fit_tolerance / 0.1))),
+        )
+
+    if not settings.seam_fill:
+        cfg = replace(cfg, seam_stroke_px=0.0)
 
     return cfg
 
@@ -604,6 +649,7 @@ def _loop_to_svg_subpath(
             tangents[i] = (tx / lt, ty / lt) if lt > 1e-9 else (0.0, 0.0)
 
     prec = cfg.precision
+    policy = cfg.curve_policy
     parts = [f"M{_fmt(scaled[0][0], prec)},{_fmt(scaled[0][1], prec)}"]
     for i in range(n):
         j = (i + 1) % n
@@ -612,6 +658,11 @@ def _loop_to_svg_subpath(
         dx, dy = p2[0] - p1[0], p2[1] - p1[1]
         chord = math.hypot(dx, dy)
         if chord < 1e-6:
+            continue
+
+        if policy == "polygon":
+            # Explicit polygon output: every segment is a straight line.
+            parts.append(f"L{_fmt(p2[0], prec)},{_fmt(p2[1], prec)}")
             continue
 
         c_start = corners[i]
@@ -635,7 +686,9 @@ def _loop_to_svg_subpath(
 
         dev1 = _angle_deg(t1[0], t1[1], ux, uy)
         dev2 = _angle_deg(t2[0], t2[1], ux, uy)
-        if dev1 < 3.5 and dev2 < 3.5:
+        # "smooth" never flattens a gentle run to a line; "auto" substitutes a
+        # line whenever both tangents sit inside the fitted line tolerance.
+        if policy != "smooth" and dev1 < cfg.line_fit_tol_deg and dev2 < cfg.line_fit_tol_deg:
             parts.append(f"L{_fmt(p2[0], prec)},{_fmt(p2[1], prec)}")
             continue
 

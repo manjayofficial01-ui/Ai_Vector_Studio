@@ -1,5 +1,18 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-04 — v0.3.2: layer controls, vectorization parity, and geometry/palette assurance
+
+**Fixed**
+
+- Layer visibility and drag-and-drop: style- and attribute-aware visibility in `editor.ts` and `semantic.py`, synchronous `buildSceneTree` updates on edit/stream completion, dimmed/strikethrough hidden rows in `RightSidebar.tsx`, and reliable cross-parent/group-nesting layer drag-and-drop.
+
+**Added**
+
+- 2026 competitive vectorization controls across `GenerationSettings`, `prompting.py`, `tracer.py`, `mcp/server.py`, and `LeftSidebar.tsx`/`RightSidebar.tsx` (`shape_density`, `color_variety`, `curve_policy`, `line_fit_tolerance`, `seam_fill`, `shape_stacking`, `group_by`, `output_mode`, `monochrome_threshold`, `snap_to_axis`, `target_palette`, `palette_tolerance`, `palette_remap`).
+- Deterministic geometry cleanup passes in `backend/app/engines/geometry.py` (`close_seams`, `snap_to_axis`, `merge_duplicates`, `normalize_viewbox`, `regroup`) wired into `assurance.py`.
+- Deterministic `enforce_output_mode` (grayscale/monochrome) and `enforce_brand_palette` (brand-palette snapping + A→B remap) in `backend/app/engines/palette.py`.
+- CIEDE2000 ΔE reporting in `artifact.py`/`assurance.py`, multi-scale SSIM + Sobel edge fidelity metrics in `fidelity.py`, and ARIA/WCAG SVG accessibility hardening in `accessibility.py`.
+
 ## 2026-12-04 — v0.3.1: desktop polish and credential reliability
 
 **Fixed**

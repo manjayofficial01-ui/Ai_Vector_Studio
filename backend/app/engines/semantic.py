@@ -39,6 +39,25 @@ def readable_name(element: Any, index: int) -> str:
     return f"{FRIENDLY.get(tag, tag.title())} {index}"
 
 
+def _is_visible(element: Any) -> bool:
+    if element.get("display") == "none":
+        return False
+    if element.get("visibility") in {"hidden", "collapse"}:
+        return False
+    style = element.get("style") or ""
+    for part in style.split(";"):
+        if ":" not in part:
+            continue
+        prop, val = part.split(":", 1)
+        prop_name = prop.strip().lower()
+        val_lower = val.strip().lower()
+        if prop_name == "display" and val_lower == "none":
+            return False
+        if prop_name == "visibility" and val_lower in {"hidden", "collapse"}:
+            return False
+    return True
+
+
 def build_scene_tree(svg: str) -> dict[str, Any]:
     root = parse_xml(svg)
     counters: dict[str, int] = {}
@@ -56,7 +75,7 @@ def build_scene_tree(svg: str) -> dict[str, Any]:
                 localname(k): v for k, v in element.attrib.items() if localname(k) not in HIDDEN_ATTRS
             },
             "text": (element.text or "").strip()[:200] if tag in {"text", "tspan"} else "",
-            "visible": element.get("display") != "none" and element.get("visibility") != "hidden",
+            "visible": _is_visible(element),
             "locked": False,
             "children": [build(child) for child in element],
         }

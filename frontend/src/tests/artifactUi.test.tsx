@@ -20,7 +20,20 @@ const CERTIFICATE: ArtifactCertificate = {
     unresolvable_paints: 0,
     policy: 'counts-translucent',
   },
-  geometry: { elements: 8, groups: 1, paths: 1, nodes: 12, primitives: 2, text: 0, path_commands: 3 },
+  geometry: {
+    elements: 8,
+    groups: 1,
+    paths: 1,
+    nodes: 12,
+    primitives: 2,
+    text: 0,
+    path_commands: 3,
+    viewbox: '0 0 512 512',
+    viewbox_consistent: true,
+    overlap_index: 1.14,
+    stacked_pairs: 2,
+    stacking: 'stacked',
+  },
   effects: { gradients: 1, stops: 2, masks: 0, clip_paths: 0, patterns: 0, filters: 0, translucent_elements: 1, paint_servers_used: 1 },
   vector: { true_vector: true, raster_images: 0, embedded_data: 0 },
   optimization: { preset: 'balanced', before_nodes: 14, after_nodes: 12, before_bytes: 900, after_bytes: 800, changes: [] },
@@ -36,8 +49,11 @@ const CERTIFICATE: ArtifactCertificate = {
     redundant_boundaries: 0,
     mean_delta_e: 12.4,
     max_delta_e: 30.2,
+    mean_delta_e_2000: 9.7,
+    max_delta_e_2000: 24.1,
     divergence: null,
   },
+  output: null,
   fidelity: { method: 'palette-cie76', palette_delta_e_mean: 8.1, reference_colors: 4, note: 'descriptive only' },
   warnings: [],
 };
@@ -121,5 +137,90 @@ describe('artifact contract controls', () => {
 
     await api.exportFile('<svg/>', 'raw');
     expect(JSON.parse(bodies[1]).generation_id).toBeUndefined();
+  });
+});
+
+describe('vectorization controls', () => {
+  it('defaults to neutral so pre-existing output is unchanged', () => {
+    expect(DEFAULT_SETTINGS.shape_density).toBeNull();
+    expect(DEFAULT_SETTINGS.color_variety).toBeNull();
+    expect(DEFAULT_SETTINGS.curve_policy).toBe('auto');
+    expect(DEFAULT_SETTINGS.line_fit_tolerance).toBeNull();
+    expect(DEFAULT_SETTINGS.seam_fill).toBe(true);
+    expect(DEFAULT_SETTINGS.shape_stacking).toBe('auto');
+    expect(DEFAULT_SETTINGS.group_by).toBe('none');
+    expect(DEFAULT_SETTINGS.output_mode).toBe('color');
+    expect(DEFAULT_SETTINGS.snap_to_axis).toBe(false);
+    expect(DEFAULT_SETTINGS.target_palette).toBeNull();
+    expect(DEFAULT_SETTINGS.palette_tolerance).toBe(1);
+    expect(DEFAULT_SETTINGS.palette_remap).toBeNull();
+  });
+
+  it('threads density, curve policy and output mode into settings', () => {
+    render(<LeftSidebar onFile={() => undefined} onVectorize={() => undefined} onStop={() => undefined} onResume={() => undefined} />);
+    fireEvent.click(screen.getByText('Advanced settings'));
+
+    const density = screen.getByLabelText('Shape density') as HTMLSelectElement;
+    expect(density.value).toBe('');
+    fireEvent.change(density, { target: { value: '12' } });
+    expect(useStudio.getState().settings.shape_density).toBe(12);
+
+    const variety = screen.getByLabelText('Colour variety') as HTMLSelectElement;
+    fireEvent.change(variety, { target: { value: '3' } });
+    expect(useStudio.getState().settings.color_variety).toBe(3);
+
+    const curve = screen.getByLabelText('Curve policy') as HTMLSelectElement;
+    fireEvent.change(curve, { target: { value: 'polygon' } });
+    expect(useStudio.getState().settings.curve_policy).toBe('polygon');
+
+    const tolerance = screen.getByLabelText('Line fit tolerance') as HTMLSelectElement;
+    fireEvent.change(tolerance, { target: { value: '0.3' } });
+    expect(useStudio.getState().settings.line_fit_tolerance).toBe(0.3);
+
+    const outputMode = screen.getByLabelText('Output mode') as HTMLSelectElement;
+    fireEvent.change(outputMode, { target: { value: 'grayscale' } });
+    expect(useStudio.getState().settings.output_mode).toBe('grayscale');
+
+    fireEvent.click(screen.getByLabelText('Snap edges to axes'));
+    expect(useStudio.getState().settings.snap_to_axis).toBe(true);
+
+    const stacking = screen.getByLabelText('Shape stacking') as HTMLSelectElement;
+    fireEvent.change(stacking, { target: { value: 'cutouts' } });
+    expect(useStudio.getState().settings.shape_stacking).toBe('cutouts');
+  });
+
+  it('only commits a brand palette once two valid hex colours are typed', () => {
+    render(<LeftSidebar onFile={() => undefined} onVectorize={() => undefined} onStop={() => undefined} onResume={() => undefined} />);
+    fireEvent.click(screen.getByText('Advanced settings'));
+
+    const input = screen.getByLabelText('Brand palette') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '#1a73e8' } });
+    expect(useStudio.getState().settings.target_palette).toBeNull();
+
+    fireEvent.change(input, { target: { value: '#1a73e8, #e8453c' } });
+    expect(useStudio.getState().settings.target_palette).toEqual(['#1a73e8', '#e8453c']);
+
+    fireEvent.change(input, { target: { value: 'not-a-colour' } });
+    expect(useStudio.getState().settings.target_palette).toBeNull();
+  });
+
+  it('reveals the B&W threshold only in monochrome mode', () => {
+    render(<LeftSidebar onFile={() => undefined} onVectorize={() => undefined} onStop={() => undefined} onResume={() => undefined} />);
+    fireEvent.click(screen.getByText('Advanced settings'));
+
+    expect(screen.queryByLabelText('Monochrome threshold')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Output mode'), { target: { value: 'monochrome' } });
+    expect(screen.getByLabelText('Monochrome threshold')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Monochrome threshold'), { target: { value: '0.7' } });
+    expect(useStudio.getState().settings.monochrome_threshold).toBe(0.7);
+  });
+
+  it('renders stacking, viewbox and ΔE2000 in the certificate panel', () => {
+    useStudio.getState().setCertificate(CERTIFICATE);
+    render(<RightSidebar />);
+    expect(screen.getByText('stacked · 1.14×')).toBeTruthy();
+    expect(screen.getByText('0 0 512 512')).toBeTruthy();
+    expect(screen.getByText('9.70')).toBeTruthy();
   });
 });

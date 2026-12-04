@@ -83,6 +83,10 @@ export const COLOR_COUNT_PRESETS = [2, 4, 6, 8, 12, 16, 32, 64, 128, 256] as con
 
 export type ColorMode = 'unlimited' | 'max' | 'exact';
 export type OptimizePreset = 'none' | 'preserve' | 'balanced' | 'minimize';
+export type CurvePolicy = 'auto' | 'polygon' | 'smooth';
+export type ShapeStacking = 'auto' | 'stacked' | 'cutouts';
+export type GroupBy = 'none' | 'color' | 'semantic';
+export type OutputMode = 'color' | 'grayscale' | 'monochrome';
 
 export interface GenerationSettings {
   mode: 'auto' | 'precision' | 'illustration' | 'photo' | 'custom';
@@ -106,6 +110,20 @@ export interface GenerationSettings {
   count_transparency: boolean;
   optimize_preset: OptimizePreset;
   accessible: boolean;
+  // Vectorization controls (2026 competitive parity).
+  shape_density: number | null;
+  color_variety: number | null;
+  curve_policy: CurvePolicy;
+  line_fit_tolerance: number | null;
+  seam_fill: boolean;
+  shape_stacking: ShapeStacking;
+  group_by: GroupBy;
+  output_mode: OutputMode;
+  monochrome_threshold: number | null;
+  snap_to_axis: boolean;
+  target_palette: string[] | null;
+  palette_tolerance: number;
+  palette_remap: Record<string, string> | null;
 }
 
 export interface ArtifactCertificate {
@@ -127,6 +145,11 @@ export interface ArtifactCertificate {
     primitives: number;
     text: number;
     path_commands: number;
+    viewbox: string | null;
+    viewbox_consistent: boolean;
+    overlap_index: number;
+    stacked_pairs: number;
+    stacking: string;
   };
   effects: {
     gradients: number;
@@ -159,7 +182,20 @@ export interface ArtifactCertificate {
     redundant_boundaries: number;
     mean_delta_e: number;
     max_delta_e: number;
+    mean_delta_e_2000: number;
+    max_delta_e_2000: number;
     divergence: string | null;
+  } | null;
+  output?: {
+    mode: string;
+    converted: number;
+    target_palette: string[];
+    target_snapped: number;
+    target_remapped: number;
+    target_unmatched: number;
+    target_delta_e_mean: number;
+    target_delta_e_max: number;
+    tolerance: number | null;
   } | null;
   fidelity: {
     method: string;
