@@ -148,6 +148,34 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let notificationId = 0;
 let layerRefreshSeq = 0;
 
+export const NOTIFICATION_TTL_MS: Record<Notification['kind'], number> = {
+  info: 6000,
+  success: 6000,
+  warning: 10000,
+  error: 12000,
+};
+
+const notificationTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+function clearNotificationTimer(id: number) {
+  const timer = notificationTimers.get(id);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    notificationTimers.delete(id);
+  }
+}
+
+function scheduleNotificationDismiss(id: number, kind: Notification['kind']) {
+  clearNotificationTimer(id);
+  notificationTimers.set(
+    id,
+    setTimeout(() => {
+      notificationTimers.delete(id);
+      useStudio.getState().dismissNotification(id);
+    }, NOTIFICATION_TTL_MS[kind]),
+  );
+}
+
 export const useStudio = create<StudioState>((set, get) => ({
   theme: 'dark',
   project: null,
@@ -325,12 +353,29 @@ export const useStudio = create<StudioState>((set, get) => ({
   setPan: (pan) => set({ pan }),
   toggleCheckerboard: () => set((state) => ({ showCheckerboard: !state.showCheckerboard })),
   setSplitView: (splitView) => set({ splitView }),
-  notify: (kind, message) =>
-    set((state) => ({
-      notifications: [...state.notifications, { id: ++notificationId, kind, message }].slice(-5),
-    })),
-  dismissNotification: (id) =>
-    set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) })),
+  notify: (kind, message) => {
+    // A repeated completion (for example, a replayed SSE event) should refresh
+    // the existing toast instead of stacking identical messages forever.
+    const duplicate = get().notifications.find(
+      (item) => item.kind === kind && item.message === message,
+    );
+    if (duplicate) clearNotificationTimer(duplicate.id);
+
+    const id = ++notificationId;
+    set((state) => {
+      const next = [...state.notifications.filter((item) => item.id !== duplicate?.id),
+        { id, kind, message }].slice(-5);
+      for (const item of state.notifications) {
+        if (!next.some((candidate) => candidate.id === item.id)) clearNotificationTimer(item.id);
+      }
+      return { notifications: next };
+    });
+    scheduleNotificationDismiss(id, kind);
+  },
+  dismissNotification: (id) => {
+    clearNotificationTimer(id);
+    set((state) => ({ notifications: state.notifications.filter((item) => item.id !== id) }));
+  },
   setReplay: (changes) => set((state) => ({ replay: { ...state.replay, ...changes } })),
   setCompareMetrics: (compareMetrics) => set({ compareMetrics }),
   setOptimizedSvg: (optimizedSvg) => set({ optimizedSvg }),
