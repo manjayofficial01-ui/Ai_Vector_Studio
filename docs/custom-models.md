@@ -20,9 +20,9 @@ The adapter sends a system prompt plus a user message with an `image_url` data U
 
 For a local vLLM server, set `ALLOW_LOCAL_PROVIDERS=true`. Example server flags derived from the reference project: `--max-model-len 32768 --limit-mm-per-prompt '{"image":1}' --no-enable-prefix-caching`.
 
-### xKiro server-side bootstrap
+### Optional server-side bootstrap (OpenAI-compatible example: xKiro)
 
-To use xKiro without pasting a credential into the browser, put this in `backend/.env` (already gitignored):
+Any OpenAI-compatible gateway can be configured in **Settings → New provider** using the fields above. The bootstrap below is optional: it seeds one or more providers at startup from `backend/.env` (already gitignored) so a credential never has to be pasted into the browser. xKiro is used here as a concrete example.
 
 ```dotenv
 XKIRO_BASE_URL=https://api.xkiro.com/v1/
@@ -41,7 +41,7 @@ Observed on 2026-12-02:
 | `sensenova/sensenova-6.8-flash-lite` | Vision chat; verified end to end, can return transient capacity errors |
 | `sensenova/sensenova-u1.5-lite` | Image-generation model; rejected by chat completions |
 
-The xKiro adapter sets `stream_options.include_usage=true`, disables reasoning for the seeded Qwen models (`off`) and SenseNova (`none`), and raises visible errors if xKiro sends a mid-stream error frame. **Test connection** now performs a real model probe, so an invalid model or bad key fails before generation starts.
+The shared `openai-compatible` adapter sets `stream_options.include_usage=true`, disables reasoning for the seeded Qwen models (`off`) and SenseNova (`none`), and raises visible errors if the gateway sends a mid-stream error frame. **Test connection** performs a real model probe, so an invalid model or bad key fails before generation starts.
 
 ### Native image-to-SVG endpoint
 

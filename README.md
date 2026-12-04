@@ -127,15 +127,16 @@ For WorkBuddy, ZCode, Qoder, Antigravity, MiniMax and AutoClaw, run `python conf
 
 ## Configuration
 
-Provider credentials stay in the backend database and are never exposed to the renderer. For xKiro-compatible endpoints, set the server-side environment variables:
+Provider credentials stay in the backend database and are never exposed to the renderer. Configure models in **Settings → New provider**. Most gateways, including OpenAI-compatible services such as xKiro, use the same adapter:
 
-```env
-XKIRO_BASE_URL=
-XKIRO_API_KEY=
-XKIRO_MODEL_IDS=
+```text
+Type:       openai-compatible
+Base URL:   https://api.openai.com/v1   (or your gateway's /v1 endpoint)
+Model:      the served model identifier
+API key:    stored server-side; use EMPTY for local servers that require a placeholder
 ```
 
-See [docs/custom-models.md](docs/custom-models.md) for adapter details.
+For localhost or private-network inference, set `ALLOW_LOCAL_PROVIDERS=true` in `backend/.env`. See [docs/custom-models.md](docs/custom-models.md) for OpenAI-compatible setup, native image-to-SVG adapters, and optional server-side `api_key_env` bootstrapping (including the xKiro example).
 
 ## Build the desktop installer
 
