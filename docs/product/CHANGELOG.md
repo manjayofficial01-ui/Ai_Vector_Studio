@@ -27,6 +27,7 @@
 - SSE query tokens are now URL-decoded before comparison, so `API_TOKEN` values containing `+`, `/` or `=` work with `EventSource`.
 - Autosave writes are serialized through one queue; a slow earlier PATCH can no longer overwrite a newer edit, and late responses cannot repaint save state after a reset.
 - Removed the dead print-window `exportPdf` helper after the server-side vector PDF export replaced its only caller.
+- Docker Compose now binds the frontend to loopback by default, so the tokenless trusted-proxy path is not published on every host interface.
 
 ## 2026-12-04 — v0.3.2: layer controls, vectorization parity, and geometry/palette assurance
 

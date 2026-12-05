@@ -24,8 +24,10 @@ services:
       dockerfile: Dockerfile.frontend
     depends_on:
       - backend
+    # Keep the default profile local-only. A hosted deployment must publish
+    # this port deliberately and configure API_TOKEN for the web client.
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     restart: unless-stopped
 
 volumes:

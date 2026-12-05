@@ -136,5 +136,6 @@ A second evidence-gated pass over the hardening commit found three confirmed def
 | SSE `?token=` values are URL-decoded before comparison | `test_sse_query_token_is_url_decoded` | 138 backend passed |
 | Autosave PATCHes are serialized; late responses cannot overwrite newer edits or repaint save state after reset | `autosave.test.ts` | 56 frontend passed |
 | Removed the dead print-window `exportPdf` helper | static reference check | typecheck/build clean |
+| Compose publishes the frontend on `127.0.0.1:5173` instead of all interfaces | YAML review; `docker compose config` not run (Docker unavailable) | default profile is local-only |
 
-Two candidates were reported without code changes: Electron's blanket permission denial may block `navigator.clipboard.writeText` on platforms that request `clipboard-sanitized-write`, and the default Docker Compose profile remains tokenless by design for trusted-local use. Both need a product decision before changing the security posture.
+One candidate remains without a code change: Electron's blanket permission denial may block `navigator.clipboard.writeText` on platforms that request `clipboard-sanitized-write`. It needs a runtime check before widening the permission allowlist.
