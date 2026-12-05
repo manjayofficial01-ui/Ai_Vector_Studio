@@ -698,6 +698,9 @@ class OutputReport(BaseModel):
     target_delta_e_mean: float = 0.0
     target_delta_e_max: float = 0.0
     tolerance: float | None = None
+    spot_matched: int = 0
+    spot_unmatched: int = 0
+    knockout: bool = False
 
 
 class FidelityReport(BaseModel):
@@ -719,6 +722,8 @@ class ArtifactCertificate(BaseModel):
     palette: PaletteReport | None = None
     output: OutputReport | None = None
     fidelity: FidelityReport | None = None
+    preflight: dict[str, Any] | None = None
+    spot_colors: list[dict[str, Any]] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 

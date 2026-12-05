@@ -55,6 +55,18 @@ export const DEFAULT_SETTINGS: GenerationSettings = {
   target_palette: null,
   palette_tolerance: 1,
   palette_remap: null,
+  spot_colors: [],
+  knockout: false,
+  overprint_fill: false,
+  overprint_stroke: false,
+  min_stroke_mm: null,
+  min_gap_mm: null,
+  preflight: true,
+  trace_mode: 'outline',
+  kerf_mm: 0,
+  cut_layers: false,
+  fit_primitives: true,
+  fit_gradients: true,
 };
 
 interface Stats {

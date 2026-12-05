@@ -705,6 +705,132 @@ def _loop_to_svg_subpath(
     return "".join(parts)
 
 
+def _fit_gradient(
+    mask: np.ndarray,
+    rgb: np.ndarray,
+    cid: int,
+    scale_x: float,
+    scale_y: float,
+) -> tuple[str, str] | None:
+    """Fit a linear RGB gradient to a component when a plane explains it.
+
+    Returns ``(definition, fill_url)`` or ``None``. The residual gate keeps
+    textured or multi-tone regions on the flat-fill path.
+    """
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 120:
+        return None
+    height, width = mask.shape
+    x_norm = xs / max(1, width - 1)
+    y_norm = ys / max(1, height - 1)
+    design = np.stack([x_norm, y_norm, np.ones_like(x_norm)], axis=1)
+    samples = rgb[ys, xs].astype(np.float64)
+    try:
+        coefficients, _, _, _ = np.linalg.lstsq(design, samples, rcond=None)
+    except np.linalg.LinAlgError:
+        return None
+    predicted = design @ coefficients
+    residual = float(np.sqrt(np.mean((predicted - samples) ** 2)))
+    if residual > 14.0:
+        return None
+    # One shared direction for the gradient; the per-channel coefficients
+    # still determine the endpoint colours.
+    gx = float(np.mean(coefficients[0]))
+    gy = float(np.mean(coefficients[1]))
+    magnitude = math.hypot(gx, gy)
+    if magnitude < 4.0:
+        return None
+    projection = x_norm * gx + y_norm * gy
+    first, last = int(np.argmin(projection)), int(np.argmax(projection))
+    if abs(projection[first] - projection[last]) < 1e-6:
+        return None
+    start = np.clip(predicted[first], 0, 255).astype(int)
+    end = np.clip(predicted[last], 0, 255).astype(int)
+    mid = ((start + end) / 2).astype(int)
+    x1, y1 = xs[first] * scale_x, ys[first] * scale_y
+    x2, y2 = xs[last] * scale_x, ys[last] * scale_y
+    gradient_id = f"grad-{cid}"
+    definition = (
+        f'<linearGradient id="{gradient_id}" gradientUnits="userSpaceOnUse" '
+        f'x1="{_fmt(x1, 2)}" y1="{_fmt(y1, 2)}" x2="{_fmt(x2, 2)}" y2="{_fmt(y2, 2)}">'
+        f'<stop offset="0" stop-color="#{start[0]:02x}{start[1]:02x}{start[2]:02x}"/>'
+        f'<stop offset="0.5" stop-color="#{mid[0]:02x}{mid[1]:02x}{mid[2]:02x}"/>'
+        f'<stop offset="1" stop-color="#{end[0]:02x}{end[1]:02x}{end[2]:02x}"/>'
+        "</linearGradient>"
+    )
+    return definition, f"url(#{gradient_id})"
+
+
+def _primitive_element(
+    loop: list[tuple[float, float]],
+    scale_x: float,
+    scale_y: float,
+    color: str,
+    stroke_attr: str,
+) -> str | None:
+    """Fit a true circle/ellipse/rect when the contour is close enough.
+
+    The fit is deliberately conservative: a false primitive is worse than a
+    path because it changes editability and can hide a real silhouette defect.
+    """
+    if len(loop) < 8:
+        return None
+    xs = [point[0] for point in loop]
+    ys = [point[1] for point in loop]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    width, height = max_x - min_x, max_y - min_y
+    if width <= 2 or height <= 2:
+        return None
+    cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+    rx, ry = width / 2.0, height / 2.0
+
+    # Circle: isotropic bbox and near-constant radius.
+    if abs(width - height) / max(width, height) <= 0.08:
+        radii = [math.hypot(x - cx, y - cy) for x, y in loop]
+        mean_radius = sum(radii) / len(radii)
+        if mean_radius > 2 and max(abs(radius - mean_radius) for radius in radii) / mean_radius <= 0.07:
+            return (
+                f'<circle cx="{_fmt(cx * scale_x, 2)}" cy="{_fmt(cy * scale_y, 2)}" '
+                f'r="{_fmt(mean_radius * (scale_x + scale_y) / 2, 2)}" fill="{color}"{stroke_attr}/>'
+            )
+
+    # Axis-aligned rectangle: almost every point sits on one of four edges and
+    # the contour fills its bounding box.
+    edge_tolerance = max(1.5, 0.04 * max(width, height))
+    on_edge = sum(
+        1
+        for x, y in loop
+        if min(abs(x - min_x), abs(x - max_x), abs(y - min_y), abs(y - max_y)) <= edge_tolerance
+    )
+    bbox_area = width * height
+    polygon_area = 0.0
+    for index, (x1, y1) in enumerate(loop):
+        x2, y2 = loop[(index + 1) % len(loop)]
+        polygon_area += x1 * y2 - x2 * y1
+    polygon_area = abs(polygon_area) / 2.0
+    if on_edge / len(loop) >= 0.94 and polygon_area / bbox_area >= 0.9:
+        return (
+            f'<rect x="{_fmt(min_x * scale_x, 2)}" y="{_fmt(min_y * scale_y, 2)}" '
+            f'width="{_fmt(width * scale_x, 2)}" height="{_fmt(height * scale_y, 2)}" '
+            f'fill="{color}"{stroke_attr}/>'
+        )
+
+    # Ellipse: bbox-aligned and close to the implicit ellipse.
+    if rx > 2 and ry > 2:
+        deviations = []
+        for x, y in loop:
+            normalized = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+            deviations.append(abs(normalized - 1.0))
+        if sum(deviations) / len(deviations) <= 0.06:
+            return (
+                f'<ellipse cx="{_fmt(cx * scale_x, 2)}" cy="{_fmt(cy * scale_y, 2)}" '
+                f'rx="{_fmt(rx * scale_x, 2)}" ry="{_fmt(ry * scale_y, 2)}" '
+                f'fill="{color}"{stroke_attr}/>'
+            )
+    return None
+
+
 def _detect_transparent_bg_mask(image: Image.Image) -> np.ndarray | None:
     """Return a boolean foreground mask when background_treatment='transparent'."""
     if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
@@ -788,6 +914,7 @@ def trace_image_to_svg(image_path: str | Path, settings: GenerationSettings) -> 
         "details": [],
         "fine-accents": [],
     }
+    gradient_defs: list[str] = []
 
     for cid, (lbl, area, (r0, c0, r1, c1)) in ordered:
         touches_border = r0 == 0 or c0 == 0 or r1 == work_h - 1 or c1 == work_w - 1
@@ -812,6 +939,12 @@ def trace_image_to_svg(image_path: str | Path, settings: GenerationSettings) -> 
         color = hex_of(lbl)
         fill_rule = ' fill-rule="evenodd"' if len(subpaths) > 1 else ""
         area_frac = area / max(1, total_px)
+        gradient_fill: str | None = None
+        if settings.fit_gradients and len(gradient_defs) < 32 and area_frac >= 0.01:
+            fitted = _fit_gradient(comp_grid == cid, smoothed, cid, scale_x, scale_y)
+            if fitted is not None:
+                definition, gradient_fill = fitted
+                gradient_defs.append(definition)
         # Larger under-layers get the full seam stroke so abutting regions never expose
         # background hairline cracks; tiny accents stay crisp.
         local_seam = seam_w if area_frac >= 0.0008 else _fmt(float(seam_w) * 0.55, 2)
@@ -820,7 +953,16 @@ def trace_image_to_svg(image_path: str | Path, settings: GenerationSettings) -> 
             if float(local_seam) > 0
             else ""
         )
-        path_el = f'<path d="{d}" fill="{color}"{fill_rule}{stroke_attr}/>'
+        primitive = (
+            _primitive_element(
+                loops[0], scale_x, scale_y, gradient_fill or color, stroke_attr
+            )
+            if settings.fit_primitives and len(loops) == 1
+            else None
+        )
+        path_el = primitive or (
+            f'<path d="{d}" fill="{gradient_fill or color}"{fill_rule}{stroke_attr}/>'
+        )
         if area_frac >= 0.03:
             bands["base-shapes"].append(path_el)
         elif area_frac >= 0.005:
@@ -834,6 +976,10 @@ def trace_image_to_svg(image_path: str | Path, settings: GenerationSettings) -> 
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {orig_w} {orig_h}" '
         f'width="{orig_w}" height="{orig_h}" role="img" aria-label="Vector reconstruction">'
     ]
+    if gradient_defs:
+        lines.append("  <defs>")
+        lines.extend(f"    {definition}" for definition in gradient_defs)
+        lines.append("  </defs>")
     if not transparent_bg:
         bg_fill = "#ffffff" if white_bg else hex_of(bg_label)
         lines.append('  <g id="background">')

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -12,6 +13,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from app.config import settings
 from app.core.errors import NotFoundError, RateLimitError, ValidationError
+from app.core.batches import build_batch_zip, refresh_batch, start_batch
 from app.core.events import Event
 from app.core.jobs import (
     cancel_job,
@@ -39,6 +41,7 @@ def _reserve_slot() -> None:
         )
 from app.engines.preprocessing import preprocess_image
 from app.engines.providers.discovery import discover_models
+from app.engines.providers.local_manager import scan_local_runtimes
 from app.engines.providers.registry import create_provider, provider_types
 from app.engines.provenance import build_provenance
 from app.engines.replay import build_replay
@@ -46,12 +49,17 @@ from app.engines.scene import heuristic_plan
 from app.engines.semantic import build_scene_tree
 from app.engines.validation import validate_svg
 from app.models.schemas import (
+    ApiKeyCreate,
+    ApiKeyOut,
+    BatchCreate,
+    BatchOut,
     CompareRequest,
     ExportRequest,
     GenerationCreate,
     GenerationOut,
     HeadRenderRequest,
     HeadRenderResult,
+    LocalRuntimeScanResult,
     ModelDiscoveryRequest,
     ModelDiscoveryResult,
     ModelInfo,
@@ -100,6 +108,24 @@ async def provider_types_route() -> list[str]:
     return provider_types()
 
 
+@router.post("/keys", response_model=ApiKeyOut, status_code=201)
+async def create_api_key(payload: ApiKeyCreate) -> ApiKeyOut:
+    record = await repo.create_api_key(payload.name, list(payload.scopes))
+    return ApiKeyOut(**record)
+
+
+@router.get("/keys", response_model=list[ApiKeyOut])
+async def list_api_keys() -> list[ApiKeyOut]:
+    return [ApiKeyOut(**record) for record in await repo.list_api_keys()]
+
+
+@router.delete("/keys/{key_id}")
+async def revoke_api_key(key_id: str) -> dict[str, bool]:
+    if not await repo.revoke_api_key(key_id):
+        raise NotFoundError("API key not found or already revoked")
+    return {"revoked": True}
+
+
 @router.post("/providers/test", response_model=ProviderTestResult)
 async def test_provider(payload: ProviderTestRequest) -> ProviderTestResult:
     data = payload.model_dump()
@@ -127,6 +153,16 @@ async def discover_provider_models(payload: ModelDiscoveryRequest) -> ModelDisco
             stored_key = current.get("api_key")
             stored_key_env = current.get("api_key_env")
     return await discover_models(data, stored_key, stored_key_env)
+
+
+@router.get("/providers/local-runtimes", response_model=LocalRuntimeScanResult)
+async def scan_runtimes(ports: str | None = None) -> LocalRuntimeScanResult:
+    """Detect OpenAI-compatible AI runtimes listening on loopback.
+
+    The scan always targets 127.0.0.1; ``ports`` may add extra loopback ports
+    (comma-separated) beyond the well-known runtime defaults.
+    """
+    return await scan_local_runtimes(ports)
 
 
 @router.get("/providers")
@@ -254,14 +290,29 @@ async def image_file(image_id: str) -> FileResponse:
 
 
 @router.post("/images/{image_id}/preprocess")
-async def preprocess(image_id: str, profile: str = "reference") -> dict[str, Any]:
+async def preprocess(
+    image_id: str,
+    profile: str = "reference",
+    auto_crop: bool = False,
+    deskew: bool = False,
+    remove_background: bool = False,
+    upscale: int = 1,
+) -> dict[str, Any]:
     image = await repo.get_image(image_id)
     if image is None:
         raise NotFoundError("Image not found")
     with open(image["path"], "rb") as handle:
         data = handle.read()
     ingested = ingest_image(data, image["filename"])
-    result = preprocess_image(ingested, image_id, profile)
+    result = preprocess_image(
+        ingested,
+        image_id,
+        profile,
+        auto_crop=auto_crop,
+        deskew=deskew,
+        remove_background=remove_background,
+        upscale=upscale,
+    )
     await repo.set_image_transform(image_id, result.metadata.model_dump())
     return {
         "metadata": result.metadata.model_dump(),
@@ -300,6 +351,56 @@ async def create_generation(payload: GenerationCreate) -> GenerationOut:
         release_slot()
         raise
     return _generation_out(record)
+
+
+@router.post("/batches", response_model=BatchOut, status_code=201)
+async def create_batch(payload: BatchCreate) -> BatchOut:
+    if await repo.get_project(payload.project_id) is None:
+        raise NotFoundError("Project not found")
+    provider_record = await repo.get_provider(payload.provider_id)
+    if provider_record is None:
+        raise NotFoundError("Provider not found")
+    for image_id in payload.image_ids:
+        if await repo.get_image(image_id) is None:
+            raise NotFoundError(f"Image not found: {image_id}")
+    batch = await repo.create_batch(
+        payload.project_id,
+        payload.provider_id,
+        payload.settings.model_dump(mode="json"),
+        list(payload.output_formats),
+        list(payload.image_ids),
+        jobs=payload.jobs,
+    )
+    start_batch(batch["id"])
+    return BatchOut(**batch)
+
+
+@router.get("/batches/{batch_id}", response_model=BatchOut)
+async def get_batch(batch_id: str) -> BatchOut:
+    batch = await refresh_batch(batch_id)
+    if batch is None:
+        raise NotFoundError("Batch not found")
+    return BatchOut(**batch)
+
+
+@router.get("/batches/{batch_id}/download")
+async def download_batch(batch_id: str) -> Response:
+    batch = await refresh_batch(batch_id)
+    if batch is None:
+        raise NotFoundError("Batch not found")
+    generations: dict[str, dict[str, Any]] = {}
+    for item in batch["items"]:
+        generation_id = item.get("generation_id")
+        if generation_id and generation_id not in generations:
+            generation = await repo.get_generation(generation_id)
+            if generation is not None:
+                generations[generation_id] = generation
+    payload = build_batch_zip(batch, generations)
+    return Response(
+        content=payload,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="batch-{batch_id}.zip"'},
+    )
 
 
 @router.get("/generations/{generation_id}", response_model=GenerationOut)
@@ -572,6 +673,7 @@ async def export(payload: ExportRequest) -> dict[str, Any]:
             provenance=provenance,
             dpi=payload.dpi,
             units=payload.units,
+            bleed_mm=payload.bleed_mm,
         )
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc

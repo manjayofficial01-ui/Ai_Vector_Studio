@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, PlugZap, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Check, PlugZap, Plus, Radar, RefreshCw, Trash2, X } from 'lucide-react';
 import { Button, Field, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
 import { api } from '../api/client';
@@ -13,6 +13,9 @@ interface Props {
 
 const LOOKS_LIKE_URL = /^https?:\/\/\S+$/i;
 const DISCOVER_DEBOUNCE_MS = 700;
+const DEFAULT_LOCAL_BASE = 'http://127.0.0.1:11434/v1';
+/** Types whose form exposes a base URL and model discovery. */
+const isUrlBasedType = (type: string) => type !== 'mock' && type !== 'local-tracer';
 
 const EMPTY_FORM = {
   name: '',
@@ -46,8 +49,11 @@ export function SettingsDialog({ open, onClose }: Props) {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [discovering, setDiscovering] = useState(false);
   const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const discoverySeq = useRef(0);
   useDialogFocus(open);
+
+  const isLocalModel = form.type === 'local-model';
 
   const editingProvider = providers.find((provider) => provider.id === editing);
   const storedKeyHint = !editingProvider
@@ -75,7 +81,7 @@ export function SettingsDialog({ open, onClose }: Props) {
 
   const fetchModels = useCallback(async () => {
     const base = form.base_url.trim();
-    if (form.type === 'mock' || form.type === 'local-tracer' || !LOOKS_LIKE_URL.test(base)) return;
+    if (!isUrlBasedType(form.type) || !LOOKS_LIKE_URL.test(base)) return;
 
     const seq = discoverySeq.current + 1;
     discoverySeq.current = seq;
@@ -105,7 +111,7 @@ export function SettingsDialog({ open, onClose }: Props) {
   // Auto-fetch once the base URL looks usable; typing the key retriggers it.
   useEffect(() => {
     if (!open) return;
-    if (form.type === 'mock' || form.type === 'local-tracer' || !LOOKS_LIKE_URL.test(form.base_url.trim())) {
+    if (!isUrlBasedType(form.type) || !LOOKS_LIKE_URL.test(form.base_url.trim())) {
       discoverySeq.current += 1;
       setModels([]);
       setDiscoverError(null);
@@ -115,6 +121,37 @@ export function SettingsDialog({ open, onClose }: Props) {
     const timer = window.setTimeout(() => void fetchModels(), DISCOVER_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [open, fetchModels, form.base_url, form.type]);
+
+  // Probe loopback for Ollama / LM Studio / llama.cpp / ... and adopt the
+  // first responsive runtime into the form.
+  const scanRuntimes = async () => {
+    setScanning(true);
+    try {
+      const result = await api.scanLocalRuntimes();
+      if (!result.ok || !result.runtimes.length) {
+        notify('warning', result.message ?? 'No local AI runtime found on loopback.');
+        return;
+      }
+      const first = result.runtimes[0];
+      setForm((current) => ({
+        ...current,
+        base_url: first.base_url,
+        model_id: current.model_id || first.models[0]?.id || '',
+      }));
+      setModels(first.models);
+      setDiscoverError(null);
+      notify(
+        'success',
+        result.runtimes.length === 1
+          ? `Found ${first.kind} with ${first.models.length} model(s)`
+          : `Found ${result.runtimes.length} runtimes; using ${first.kind}`,
+      );
+    } catch (error) {
+      notify('error', (error as Error).message);
+    } finally {
+      setScanning(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -265,28 +302,44 @@ export function SettingsDialog({ open, onClose }: Props) {
                     const nextProfile =
                       nextType === 'native-svg'
                         ? 'reference'
-                        : nextType === 'openai-compatible' || nextType === 'custom-rest' || nextType === 'local-tracer'
+                        : nextType === 'openai-compatible' || nextType === 'custom-rest' || nextType === 'local-tracer' || nextType === 'local-model'
                           ? form.preprocessing_profile === 'reference'
                             ? 'aspect'
                             : form.preprocessing_profile
                           : form.preprocessing_profile;
-                    setForm({ ...form, type: nextType, preprocessing_profile: nextProfile });
+                    const nextBase =
+                      nextType === 'local-model' && !form.base_url.trim() ? DEFAULT_LOCAL_BASE : form.base_url;
+                    setForm({ ...form, type: nextType, preprocessing_profile: nextProfile, base_url: nextBase });
                   }}
                 >
                   <option value="local-tracer">Local Precision Tracer (offline cubic-Bézier)</option>
                   <option value="mock">Mock (deterministic, no AI)</option>
+                  <option value="local-model">Local AI model (Ollama, LM Studio, llama.cpp)</option>
                   <option value="openai-compatible">OpenAI-compatible</option>
                   <option value="native-svg">Native image-to-SVG</option>
                   <option value="custom-rest">Custom REST</option>
                 </select>
               </Field>
-              <Field label="Base URL" hint={form.type === 'mock' || form.type === 'local-tracer' ? 'not used' : undefined}>
-                <input
-                  className="vs-input"
-                  placeholder="https://api.example.com/v1"
-                  value={form.base_url}
-                  onChange={(event) => setForm({ ...form, base_url: event.target.value })}
-                />
+              <Field label="Base URL" hint={!isUrlBasedType(form.type) ? 'not used' : undefined}>
+                <div className="flex gap-2">
+                  <input
+                    className="vs-input"
+                    placeholder={isLocalModel ? DEFAULT_LOCAL_BASE : 'https://api.example.com/v1'}
+                    value={form.base_url}
+                    onChange={(event) => setForm({ ...form, base_url: event.target.value })}
+                  />
+                  {isLocalModel && (
+                    <Button
+                      size="sm"
+                      icon={<Radar size={16} strokeWidth={1.75} className={scanning ? 'animate-pulse' : undefined} />}
+                      onClick={() => void scanRuntimes()}
+                      disabled={scanning}
+                      aria-label="Detect local AI runtimes on loopback"
+                    >
+                      {scanning ? 'Scanning…' : 'Detect'}
+                    </Button>
+                  )}
+                </div>
               </Field>
               <div>
                 <span className="mb-2 flex items-center justify-between gap-2">
@@ -296,7 +349,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                       ? 'fetching…'
                       : models.length
                         ? `${models.length} available`
-                        : form.type === 'mock' || form.type === 'local-tracer'
+                        : !isUrlBasedType(form.type)
                           ? 'not used'
                           : 'auto-detected from the base URL'}
                   </span>
@@ -307,14 +360,14 @@ export function SettingsDialog({ open, onClose }: Props) {
                     list="provider-model-options"
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder={form.type === 'mock' || form.type === 'local-tracer' ? 'not used' : 'model-id'}
+                    placeholder={!isUrlBasedType(form.type) ? 'not used' : 'model-id'}
                     value={form.model_id}
                     onChange={(event) => setForm({ ...form, model_id: event.target.value })}
                   />
                   <IconButton
                     label="Fetch model list"
                     onClick={() => void fetchModels()}
-                    disabled={discovering || form.type === 'mock' || form.type === 'local-tracer' || !LOOKS_LIKE_URL.test(form.base_url.trim())}
+                    disabled={discovering || !isUrlBasedType(form.type) || !LOOKS_LIKE_URL.test(form.base_url.trim())}
                   >
                     <RefreshCw size={16} strokeWidth={1.75} className={discovering ? 'animate-spin' : undefined} />
                   </IconButton>
@@ -328,7 +381,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                 </datalist>
                 {discoverError && <p className="mt-1 text-micro leading-snug text-danger">{discoverError}</p>}
               </div>
-              <Field label="API key" hint={apiKeyHint}>
+              <Field label="API key" hint={isLocalModel ? 'not required for local runtimes' : apiKeyHint}>
                 <div className="flex gap-2">
                   <input
                     type="password"
@@ -428,7 +481,8 @@ export function SettingsDialog({ open, onClose }: Props) {
 
             <p className="mt-4 text-micro leading-relaxed text-muted">
               Credentials are stored only on the server, shown masked, and never sent to the browser as readable values.
-              Local/private provider URLs require ALLOW_LOCAL_PROVIDERS=true in self-hosted mode.
+              Local AI models talk to runtimes on this machine (loopback only, no API key needed). Other local/private
+              provider URLs require ALLOW_LOCAL_PROVIDERS=true in self-hosted mode.
             </p>
           </div>
         </div>

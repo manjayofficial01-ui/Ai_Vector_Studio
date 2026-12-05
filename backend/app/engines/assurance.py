@@ -56,7 +56,9 @@ from app.engines.palette import (
     enforce_output_mode,
     enforce_palette,
 )
+from app.engines.preflight import run_preflight
 from app.engines.provenance import CERTIFICATE_ID, PROVENANCE_ID, attach_metadata
+from app.engines.spot_colors import apply_spot_colors
 from app.engines.svg_security import sanitize_svg
 from app.models.schemas import GenerationSettings
 
@@ -236,6 +238,31 @@ def assure(
                     f"Source has only {result.after_opaque} distinct colours; exact target {settings.color_count} not reachable"
                 )
 
+    # 4b. Named spot colours (production print). This runs after the count
+    # contract so a named swatch cannot be merged away by palette enforcement.
+    spot_swatches: list[dict[str, Any]] = []
+    if settings.spot_colors:
+        spot_result = apply_spot_colors(
+            current,
+            settings.spot_colors,
+            settings.palette_tolerance,
+            knockout=settings.knockout,
+            overprint_fill=settings.overprint_fill,
+            overprint_stroke=settings.overprint_stroke,
+        )
+        if spot_result.divergence == "rejected-by-sanitizer":
+            warnings.append("Spot-colour mapping rejected by security boundary; original paints kept")
+        else:
+            current = spot_result.svg
+            spot_swatches = spot_result.swatches
+            output.spot_matched = spot_result.matched
+            output.spot_unmatched = spot_result.unmatched
+            output.knockout = settings.knockout
+            if spot_result.unmatched:
+                warnings.append(
+                    f"{spot_result.unmatched} paints are outside the spot-colour tolerance and were left unchanged"
+                )
+
     # 5. Accessibility semantics (opt-out leaves the document untouched).
     interim = measure(current)
     if settings.accessible:
@@ -258,10 +285,23 @@ def assure(
         palette = None
         output = OutputReport()
 
+    preflight_report = None
+    if settings.preflight:
+        preflight_report = run_preflight(
+            current,
+            min_stroke_mm=settings.min_stroke_mm,
+            min_gap_mm=settings.min_gap_mm,
+            max_colors=settings.color_count if settings.color_mode != "unlimited" else None,
+        )
+        if not preflight_report.ok:
+            warnings.append("Preflight found production-blocking issues; review the report before export")
+
     certificate = measure(current) if fidelity else measure_with_fidelity(current, reference_path)
     certificate.optimization = optimization
     certificate.palette = palette
     certificate.output = output
+    certificate.preflight = preflight_report.model_dump(mode="json") if preflight_report else None
+    certificate.spot_colors = spot_swatches
     if fidelity is not None:  # an explicit report wins over measuring the reference
         certificate.fidelity = fidelity
     certificate.warnings = list(warnings)

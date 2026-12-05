@@ -152,4 +152,59 @@ describe('model discovery in settings', () => {
     const profileSelect = screen.getByRole('combobox', { name: /preprocessing profile/i }) as HTMLSelectElement;
     expect(profileSelect.value).toBe('aspect');
   });
+
+  it('prefills the local-model base URL and detects loopback runtimes', async () => {
+    const calls: string[] = [];
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/providers/local-runtimes')) {
+        return jsonResponse({
+          ok: true,
+          runtimes: [
+            {
+              kind: 'ollama',
+              base_url: 'http://127.0.0.1:11434',
+              models: [{ id: 'qwen2.5-7b', display_name: null, modality: null, owned_by: null }],
+              latency_ms: 15,
+            },
+          ],
+          message: '1 local runtime(s) found: ollama (1 models)',
+          scanned: ['127.0.0.1:11434'],
+        });
+      }
+      if (url.endsWith('/providers/discover-models')) {
+        return jsonResponse({ ok: true, models: [], message: '0 models available', latency_ms: 5 });
+      }
+      return jsonResponse([]);
+    }));
+
+    render(<SettingsDialog open onClose={() => undefined} />);
+
+    const typeSelect = screen.getByRole('combobox', { name: /provider type/i }) as HTMLSelectElement;
+    expect(Array.from(typeSelect.options).some((opt) => opt.value === 'local-model')).toBe(true);
+
+    fireEvent.change(typeSelect, { target: { value: 'local-model' } });
+
+    // Choosing the type pre-fills the Ollama default base URL.
+    const baseInput = screen.getByPlaceholderText('http://127.0.0.1:11434/v1') as HTMLInputElement;
+    expect(baseInput.value).toBe('http://127.0.0.1:11434/v1');
+
+    fireEvent.click(screen.getByRole('button', { name: /detect local ai runtimes/i }));
+
+    await waitFor(() => {
+      expect(calls.some((url) => url.endsWith('/providers/local-runtimes'))).toBe(true);
+    });
+    await waitFor(() => {
+      expect((document.querySelector('#provider-model-options option') as HTMLOptionElement | null)?.value).toBe(
+        'qwen2.5-7b',
+      );
+    });
+
+    const scanCall = calls.find((url) => url.endsWith('/providers/local-runtimes'));
+    expect(scanCall).toBeTruthy();
+    // The scan targets the server's own loopback; no user-supplied host is sent.
+    expect(scanCall).not.toContain('ports=');
+  });
 });

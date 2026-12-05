@@ -18,10 +18,12 @@ dependencies = [
   "ezdxf==1.4.1",
   "reportlab==4.2.5",
   "svglib==1.5.1",
+  "resvg-py==0.5.0",
 ]
 
 [project.scripts]
 ai-vector-studio-mcp = "app.mcp.server:main"
+avel = "app.cli:main"
 
 [project.optional-dependencies]
 test = [

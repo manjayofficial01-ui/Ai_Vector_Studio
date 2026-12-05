@@ -155,3 +155,21 @@ One candidate remains without a code change: Electron's blanket permission denia
 | `app.asar` package version | `0.3.3` |
 
 Not executed: clean-machine install/launch, code signing, real-provider generation, screen-reader checks, Docker runtime, Electron clipboard-permission runtime test.
+
+## Review implementation wave (2026-12-05)
+
+Full implementation of the remaining review recommendations (see
+`REVIEW-IMPLEMENTATION-2026-12-05.md` for the recommendation-by-recommendation
+map).
+
+| Check | Result |
+|---|---|
+| Backend suite | 159 passed (includes new suites: production features, centreline/primitives/gradients, local model manager, benchmark, scoped keys, batches) |
+| Frontend typecheck | clean (`tsc --noEmit`) |
+| Frontend suite | 57 passed (includes local-model runtime detection UI regression) |
+| `avel benchmark` end-to-end | JSON + Markdown report written; outline SSIM 0.9952 on synthetic image |
+| `local-model` provider | registered, keyless, loopback-only (remote host rejected), scan endpoint live |
+| ASE export | menu entry added; binary download via base64 path verified by tests |
+
+Not executed: real local-runtime scan against a live Ollama/LM Studio install,
+signed installer rebuild for the new features (next release), Docker runtime.

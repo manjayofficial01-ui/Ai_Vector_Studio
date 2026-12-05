@@ -45,6 +45,7 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
   const [paletteText, setPaletteText] = useState('');
   const [remapFrom, setRemapFrom] = useState('');
   const [remapTo, setRemapTo] = useState('');
+  const [spotColorsText, setSpotColorsText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isHex = (value: string) => /^#?[0-9a-fA-F]{3}$|^#?[0-9a-fA-F]{6}$/.test(value.trim());
@@ -59,6 +60,29 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
     setRemapFrom(entry?.[0] ?? '');
     setRemapTo(entry?.[1] ?? '');
   }, [settings.palette_remap]);
+  useEffect(() => {
+    setSpotColorsText(
+      settings.spot_colors.map((swatch) => `${swatch.name}:${swatch.hex}`).join(', '),
+    );
+  }, [settings.spot_colors]);
+
+  // "Name:#hex" pairs, comma-separated; an optional third part is a Pantone code.
+  const commitSpotColors = (text: string) => {
+    const swatches = text
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const [name, hex, pantone] = entry.split(':').map((part) => part.trim());
+        return { name, hex, pantone: pantone || null };
+      })
+      .filter((swatch) => swatch.name && isHex(swatch.hex))
+      .map((swatch) => ({
+        ...swatch,
+        hex: swatch.hex.startsWith('#') ? swatch.hex.toLowerCase() : `#${swatch.hex.toLowerCase()}`,
+      }));
+    updateSettings({ spot_colors: swatches });
+  };
 
   const commitRemap = (from: string, to: string) => {
     if (isHex(from) && isHex(to)) {
@@ -522,6 +546,142 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
                     />
                   </div>
                 </Field>
+
+                <p className="pt-1 text-caption font-semibold text-ink">Production &amp; cutting</p>
+                <Field label="Trace mode" hint={settings.trace_mode === 'centerline' ? 'stroke paths for cutting' : 'filled outlines'}>
+                  <select
+                    aria-label="Trace mode"
+                    value={settings.trace_mode}
+                    onChange={(event) =>
+                      updateSettings({ trace_mode: event.target.value as GenerationSettings['trace_mode'] })
+                    }
+                    className="vs-input"
+                  >
+                    <option value="outline">Outline (filled shapes)</option>
+                    <option value="centerline">Centreline (strokes for cutters)</option>
+                  </select>
+                </Field>
+                {settings.trace_mode === 'centerline' && (
+                  <>
+                    <Field label="Kerf compensation" hint={`${settings.kerf_mm} mm`}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        step={0.1}
+                        aria-label="Kerf compensation"
+                        value={settings.kerf_mm}
+                        onChange={(event) => updateSettings({ kerf_mm: Number(event.target.value) })}
+                        className="vs-input"
+                      />
+                    </Field>
+                    <Toggle
+                      label="Emit cut layers (data-cut attributes)"
+                      checked={settings.cut_layers}
+                      onChange={(value) => updateSettings({ cut_layers: value })}
+                    />
+                  </>
+                )}
+                <Toggle
+                  label="Fit primitives (circles, rects)"
+                  checked={settings.fit_primitives}
+                  onChange={(value) => updateSettings({ fit_primitives: value })}
+                />
+                <Toggle
+                  label="Fit gradients (smooth colour ramps)"
+                  checked={settings.fit_gradients}
+                  onChange={(value) => updateSettings({ fit_gradients: value })}
+                />
+                <Field label="Spot colours" hint="Name:#hex pairs, comma-separated">
+                  <input
+                    type="text"
+                    aria-label="Spot colours"
+                    placeholder="Brand Blue:#0033a0, Accent Red:#e8453c"
+                    value={spotColorsText}
+                    onChange={(event) => {
+                      setSpotColorsText(event.target.value);
+                      commitSpotColors(event.target.value);
+                    }}
+                    className="vs-input"
+                  />
+                </Field>
+                {settings.spot_colors.length > 0 && (
+                  <>
+                    <div className="flex flex-wrap gap-1" aria-label="Spot colour swatches">
+                      {settings.spot_colors.map((swatch) => (
+                        <span
+                          key={`${swatch.name}:${swatch.hex}`}
+                          title={`${swatch.name} ${swatch.hex}`}
+                          className="flex items-center gap-1 rounded-sm border border-border px-1 text-micro text-muted"
+                        >
+                          <span
+                            className="h-3 w-3 rounded-sm border border-border"
+                            style={{ background: swatch.hex }}
+                          />
+                          {swatch.name}
+                        </span>
+                      ))}
+                    </div>
+                    <Toggle
+                      label="Knockout (remove overlap below spot inks)"
+                      checked={settings.knockout}
+                      onChange={(value) => updateSettings({ knockout: value })}
+                    />
+                    <Toggle
+                      label="Overprint fills"
+                      checked={settings.overprint_fill}
+                      onChange={(value) => updateSettings({ overprint_fill: value })}
+                    />
+                    <Toggle
+                      label="Overprint strokes"
+                      checked={settings.overprint_stroke}
+                      onChange={(value) => updateSettings({ overprint_stroke: value })}
+                    />
+                  </>
+                )}
+                <Toggle
+                  label="Preflight report (print-readiness check)"
+                  checked={settings.preflight}
+                  onChange={(value) => updateSettings({ preflight: value })}
+                />
+                {settings.preflight && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Min stroke" hint="mm">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.1}
+                        aria-label="Minimum stroke width"
+                        placeholder="none"
+                        value={settings.min_stroke_mm ?? ''}
+                        onChange={(event) =>
+                          updateSettings({
+                            min_stroke_mm: event.target.value === '' ? null : Number(event.target.value),
+                          })
+                        }
+                        className="vs-input"
+                      />
+                    </Field>
+                    <Field label="Min gap" hint="mm">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.1}
+                        aria-label="Minimum gap"
+                        placeholder="none"
+                        value={settings.min_gap_mm ?? ''}
+                        onChange={(event) =>
+                          updateSettings({
+                            min_gap_mm: event.target.value === '' ? null : Number(event.target.value),
+                          })
+                        }
+                        className="vs-input"
+                      />
+                    </Field>
+                  </div>
+                )}
               </div>
 
               <Field label="Detail preservation">

@@ -426,3 +426,221 @@ async def list_checkpoints(generation_id: str) -> list[dict[str, Any]]:
             "SELECT * FROM checkpoints WHERE generation_id=? ORDER BY seq", (generation_id,)
         ) as cur:
             return [dict(r) for r in await cur.fetchall()]
+
+
+# ---------------------------------------------------------------------------
+# Scoped automation keys
+# ---------------------------------------------------------------------------
+
+
+def hash_api_key(token: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def create_api_key(name: str, scopes: list[str]) -> dict[str, Any]:
+    import secrets
+
+    token = "avk_" + secrets.token_urlsafe(32)
+    record = {
+        "id": new_id("key"),
+        "name": name,
+        "key_hash": hash_api_key(token),
+        "scopes": sorted(set(scopes)),
+        "created_at": utc_now(),
+        "last_used_at": None,
+        "revoked_at": None,
+    }
+    async with connection() as db:
+        await db.execute(
+            """INSERT INTO api_keys (id,name,key_hash,scopes,created_at,last_used_at,revoked_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (
+                record["id"],
+                record["name"],
+                record["key_hash"],
+                json.dumps(record["scopes"]),
+                record["created_at"],
+                None,
+                None,
+            ),
+        )
+        await db.commit()
+    # The plaintext token is returned exactly once, at creation time.
+    return {**record, "token": token}
+
+
+async def get_api_key_by_token(token: str) -> dict[str, Any] | None:
+    async with connection() as db:
+        async with db.execute(
+            "SELECT * FROM api_keys WHERE key_hash=? AND revoked_at IS NULL",
+            (hash_api_key(token),),
+        ) as cur:
+            row = await cur.fetchone()
+    if row is None:
+        return None
+    result = dict(row)
+    result["scopes"] = _json(row["scopes"], [])
+    return result
+
+
+async def touch_api_key(key_id: str) -> None:
+    async with connection() as db:
+        await db.execute(
+            "UPDATE api_keys SET last_used_at=? WHERE id=?", (utc_now(), key_id)
+        )
+        await db.commit()
+
+
+async def list_api_keys() -> list[dict[str, Any]]:
+    async with connection() as db:
+        async with db.execute("SELECT * FROM api_keys ORDER BY created_at") as cur:
+            rows = await cur.fetchall()
+    return [
+        {
+            "id": row["id"],
+            "name": row["name"],
+            "scopes": _json(row["scopes"], []),
+            "created_at": row["created_at"],
+            "last_used_at": row["last_used_at"],
+            "revoked": row["revoked_at"] is not None,
+        }
+        for row in rows
+    ]
+
+
+async def revoke_api_key(key_id: str) -> bool:
+    async with connection() as db:
+        cur = await db.execute(
+            "UPDATE api_keys SET revoked_at=? WHERE id=? AND revoked_at IS NULL",
+            (utc_now(), key_id),
+        )
+        await db.commit()
+        return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------------------
+# Batches
+# ---------------------------------------------------------------------------
+
+
+async def create_batch(
+    project_id: str,
+    provider_id: str,
+    settings_payload: dict[str, Any],
+    output_formats: list[str],
+    image_ids: list[str],
+    jobs: int = 2,
+) -> dict[str, Any]:
+    batch_id = new_id("bat")
+    now = utc_now()
+    items = [
+        {
+            "id": new_id("bit"),
+            "batch_id": batch_id,
+            "image_id": image_id,
+            "generation_id": None,
+            "status": "queued",
+            "error": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        for image_id in image_ids
+    ]
+    async with connection() as db:
+        await db.execute(
+            """INSERT INTO batches (id,project_id,provider_id,settings,output_formats,jobs,status,error,created_at,updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (
+                batch_id,
+                project_id,
+                provider_id,
+                json.dumps(settings_payload, sort_keys=True),
+                json.dumps(output_formats),
+                jobs,
+                "queued",
+                None,
+                now,
+                now,
+            ),
+        )
+        await db.executemany(
+            """INSERT INTO batch_items (id,batch_id,image_id,generation_id,status,error,created_at,updated_at)
+               VALUES (?,?,?,?,?,?,?,?)""",
+            [
+                (
+                    item["id"],
+                    item["batch_id"],
+                    item["image_id"],
+                    None,
+                    "queued",
+                    None,
+                    item["created_at"],
+                    item["updated_at"],
+                )
+                for item in items
+            ],
+        )
+        await db.commit()
+    return {
+        "id": batch_id,
+        "project_id": project_id,
+        "provider_id": provider_id,
+        "settings": settings_payload,
+        "output_formats": output_formats,
+        "jobs": jobs,
+        "status": "queued",
+        "error": None,
+        "created_at": now,
+        "updated_at": now,
+        "items": items,
+    }
+
+
+async def get_batch(batch_id: str) -> dict[str, Any] | None:
+    async with connection() as db:
+        async with db.execute("SELECT * FROM batches WHERE id=?", (batch_id,)) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            return None
+        async with db.execute(
+            "SELECT * FROM batch_items WHERE batch_id=? ORDER BY created_at", (batch_id,)
+        ) as cur:
+            item_rows = await cur.fetchall()
+    return {
+        **dict(row),
+        "settings": _json(row["settings"], {}),
+        "output_formats": _json(row["output_formats"], ["svg"]),
+        "items": [dict(item) for item in item_rows],
+    }
+
+
+async def update_batch(batch_id: str, changes: dict[str, Any]) -> None:
+    if not changes:
+        return
+    allowed = {"status", "error", "updated_at"}
+    values = {key: value for key, value in changes.items() if key in allowed}
+    values.setdefault("updated_at", utc_now())
+    assignments = ", ".join(f"{key}=?" for key in values)
+    async with connection() as db:
+        await db.execute(
+            f"UPDATE batches SET {assignments} WHERE id=?",
+            (*values.values(), batch_id),
+        )
+        await db.commit()
+
+
+async def update_batch_item(item_id: str, changes: dict[str, Any]) -> None:
+    if not changes:
+        return
+    allowed = {"generation_id", "status", "error", "updated_at"}
+    values = {key: value for key, value in changes.items() if key in allowed}
+    values.setdefault("updated_at", utc_now())
+    assignments = ", ".join(f"{key}=?" for key in values)
+    async with connection() as db:
+        await db.execute(
+            f"UPDATE batch_items SET {assignments} WHERE id=?",
+            (*values.values(), item_id),
+        )
+        await db.commit()

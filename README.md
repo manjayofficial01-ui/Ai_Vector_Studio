@@ -22,13 +22,18 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 - **Image ingestion** — PNG, JPEG, WebP, BMP and TIFF; signature validation, EXIF handling, pixel/size limits, drag-and-drop, clipboard paste and procedural samples.
 - **Model-agnostic providers** — deterministic mock, OpenAI-compatible multimodal chat, native image-to-SVG REST and custom REST adapters. Provider capabilities gate the UI.
+- **Local AI models** — talk to runtimes on your own machine (Ollama, LM Studio, llama.cpp server, Jan, LiteLLM, vLLM, SGLang) with a keyless loopback-only adapter, one-click runtime detection on well-known ports and model autodiscovery from each runtime's `/v1/models`.
 - **Automatic model discovery** — enter a base URL and API key and the model identifier autocompletes from the provider's own `/models` catalogue, with a refresh control and a manual fallback for endpoints that do not expose one. The probe reuses the stored key when editing, runs behind the same SSRF guard as generation, and never returns the credential.
 - **Real streaming** — SSE token/chunk streaming, live sanitized preview, stop, resume, bounded continuation takes and a circuit breaker.
 - **Editable SVG** — CodeMirror source editor, format/find/replace, layer tree, visibility/lock controls, property editing, reorder, duplicate and delete.
 - **Artifact contract** — deterministic colour-count enforcement, measured certificate (colours, nodes, paths, gradients, true-vector status, palette ΔE), accessible SVG semantics, optimiser and server-authored export provenance.
 - **Parametric head (S1)** — a deterministic, side-effect-free head rig renders certified SVG from pose and stylisation controls; no provider call, generation row or demographic inference is involved. See [docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md](docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md).
 - **Compare and replay** — side-by-side, slider, overlay and difference views; replay of the actual streamed generation with WebM export where supported.
-- **Export profiles** — SVG, compact SVG, browser SVG, SVGZ, true vector PDF, EPS, DXF (CAD/laser), PNG, JPEG, raw model text and project JSON. Server-side formats keep vector geometry and re-run the security boundary.
+- **Export profiles** — SVG, compact SVG, browser SVG, SVGZ, true vector PDF, EPS, DXF (CAD/laser), ASE (Adobe swatches), PNG, JPEG, raw model text and project JSON. PDF and EPS support print bleed; server-side formats keep vector geometry and re-run the security boundary.
+- **Print preparation** — named spot colours with CIELAB snapping and separation metadata, knockout/overprint flags, deterministic preflight (open paths, min stroke/gap, tiny objects, live text, raster content, colour-count and white-underbase checks) reported on the artifact certificate.
+- **Cutting workflows** — centreline tracing with Zhang-Suen skeletonisation, kerf compensation and stroke-only cut layers for vinyl/laser cutters; conservative circle/ellipse/rectangle primitive fitting and linear-gradient fitting during outline tracing.
+- **Image preprocessing** — auto-crop, deskew, background removal and 2–4× upscale with recorded transform metadata.
+- **Batch automation** — server-side batch records with bounded concurrency, generation reuse, ZIP download with `manifest.json`, scoped API keys (`read`, `generate`, `export`, `admin`) hashed at rest, and the `avel` CLI for directory vectorisation, folder watching and offline tracer benchmarks.
 - **Desktop app** — Electron shell with sandboxed preload, native file dialogs, persistent window state, offline font bundle and bundled FastAPI backend.
 - **Local persistence** — SQLite projects, images, generations, events, revisions and checkpoints. API keys stay server-side.
 - **Accessible UI** — keyboard focus management, tab semantics, visible focus rings, measured WCAG AA contrast, light/dark themes and reduced-motion support.
@@ -124,6 +129,23 @@ Ai_Vector_Studio ships an MCP stdio server, so an AI assistant inside your edito
 That is the default per-user install path; substitute your chosen directory. Tools: `list_providers`, `discover_models`, `vectorize_image`, `get_generation`, `export_svg`, `validate_svg`. Config locations, environment options and an example prompt are in [docs/mcp.md](docs/mcp.md).
 
 For WorkBuddy, ZCode, Qoder, Antigravity, MiniMax and AutoClaw, run `python configure_mcp.py --install <ide>` from `backend/` to merge the server into the right config file (with a backup). See [docs/mcp-ide-setup.md](docs/mcp-ide-setup.md) for presets, exact paths and verification.
+
+## Command-line batch (`avel`)
+
+The backend installs a CLI alongside the MCP server (`pip install -e .` in `backend/`):
+
+```bash
+# One-shot: vectorise every image in a folder and unzip results + manifest.json
+avel ./artwork --out ./results --format svg,dxf
+
+# Watch a drop folder and vectorise new images as they appear
+avel watch ./dropbox --out ./results --interval 5
+
+# Measure the offline tracer's fidelity and speed (no server or key needed)
+avel benchmark ./samples --modes outline,centerline --out ./benchmark
+```
+
+Point `--api` at a hosted instance and pass `--token` (or `AVEL_TOKEN`) with a scoped API key created via `POST /api/v1/keys` (`read`, `generate`, `export`, `admin` scopes). Keys are stored SHA-256 hashed and can be revoked immediately.
 
 ## Configuration
 

@@ -61,6 +61,10 @@ ALLOWED_ATTRIBUTES = frozenset(
         "aria-labelledby", "aria-describedby", "focusable",
         "refX", "refY", "markerWidth", "markerHeight", "orient",
         "markerUnits", "startOffset", "method",
+        # Production annotations. These are inert strings consumed by the
+        # separation/DXF exporters and preflight, never by a renderer.
+        "data-ink", "data-knockout", "data-overprint-fill",
+        "data-overprint-stroke", "data-cut", "data-kerf-mm",
     }
 )
 

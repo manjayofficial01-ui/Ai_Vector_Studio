@@ -5,6 +5,7 @@ import type {
   HeadRenderResult,
   HeadRig,
   ImageRecord,
+  LocalRuntimeScanResult,
   ModelDiscoveryResult,
   Project,
   Provider,
@@ -81,6 +82,10 @@ export const api = {
       '/providers/test',
       { method: 'POST', body: JSON.stringify(body) },
     ),
+  scanLocalRuntimes: (ports?: string) =>
+    request<LocalRuntimeScanResult>(
+      `/providers/local-runtimes${ports ? `?ports=${encodeURIComponent(ports)}` : ''}`,
+    ),
 
   listProjects: () => request<Project[]>('/projects'),
   createProject: (title: string) => request<Project>('/projects', json('POST')({ title })),
@@ -154,9 +159,16 @@ export const api = {
     format: string,
     project?: Record<string, unknown>,
     generationId?: string | null,
+    bleedMm?: number,
   ) =>
     request<{ content: string; mime: string; filename: string; encoding?: 'base64' }>(
       '/export',
-      json('POST')({ svg, format, project, generation_id: generationId ?? undefined }),
+      json('POST')({
+        svg,
+        format,
+        project,
+        generation_id: generationId ?? undefined,
+        bleed_mm: bleedMm ?? undefined,
+      }),
     ),
 };

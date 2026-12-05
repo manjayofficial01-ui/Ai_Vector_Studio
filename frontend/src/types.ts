@@ -45,6 +45,20 @@ export interface ModelDiscoveryResult {
   latency_ms: number | null;
 }
 
+export interface LocalRuntime {
+  kind: string;
+  base_url: string;
+  models: ModelOption[];
+  latency_ms: number | null;
+}
+
+export interface LocalRuntimeScanResult {
+  ok: boolean;
+  runtimes: LocalRuntime[];
+  message: string | null;
+  scanned: string[];
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -124,6 +138,25 @@ export interface GenerationSettings {
   target_palette: string[] | null;
   palette_tolerance: number;
   palette_remap: Record<string, string> | null;
+  // Production / print preparation (spot colours, preflight, cutting).
+  spot_colors: SpotColor[];
+  knockout: boolean;
+  overprint_fill: boolean;
+  overprint_stroke: boolean;
+  min_stroke_mm: number | null;
+  min_gap_mm: number | null;
+  preflight: boolean;
+  trace_mode: 'outline' | 'centerline';
+  kerf_mm: number;
+  cut_layers: boolean;
+  fit_primitives: boolean;
+  fit_gradients: boolean;
+}
+
+export interface SpotColor {
+  name: string;
+  hex: string;
+  pantone?: string | null;
 }
 
 export interface ArtifactCertificate {

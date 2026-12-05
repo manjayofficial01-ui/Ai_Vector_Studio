@@ -32,7 +32,7 @@ class Capabilities(BaseModel):
 
 class ProviderBase(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"]
+    type: Literal["local-tracer", "mock", "local-model", "openai-compatible", "native-svg", "custom-rest"]
     base_url: str | None = None
     model_id: str = ""
     api_key: str | None = Field(default=None, repr=False)
@@ -50,7 +50,7 @@ class ProviderCreate(ProviderBase):
 
 class ProviderUpdate(BaseModel):
     name: str | None = None
-    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"] | None = None
+    type: Literal["local-tracer", "mock", "local-model", "openai-compatible", "native-svg", "custom-rest"] | None = None
     base_url: str | None = None
     model_id: str | None = None
     api_key: str | None = Field(default=None, repr=False)
@@ -87,7 +87,7 @@ class ModelInfo(BaseModel):
 
 
 class ProviderTestRequest(BaseModel):
-    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"]
+    type: Literal["local-tracer", "mock", "local-model", "openai-compatible", "native-svg", "custom-rest"]
     base_url: str | None = None
     model_id: str = ""
     api_key: str | None = Field(default=None, repr=False)
@@ -109,7 +109,7 @@ class ProviderTestResult(BaseModel):
 class ModelDiscoveryRequest(BaseModel):
     """Probe a provider base URL for the models it advertises."""
 
-    type: Literal["local-tracer", "mock", "openai-compatible", "native-svg", "custom-rest"] = "openai-compatible"
+    type: Literal["local-tracer", "mock", "local-model", "openai-compatible", "native-svg", "custom-rest"] = "openai-compatible"
     base_url: str | None = None
     api_key: str | None = Field(default=None, repr=False)
     api_key_env: str | None = None
@@ -131,6 +131,22 @@ class ModelDiscoveryResult(BaseModel):
     models: list[ModelOption] = Field(default_factory=list)
     message: str | None = None
     latency_ms: int | None = None
+
+
+class LocalRuntime(BaseModel):
+    """A local AI runtime detected on loopback (Ollama, LM Studio, ...)."""
+
+    kind: str
+    base_url: str
+    models: list[ModelOption] = Field(default_factory=list)
+    latency_ms: int | None = None
+
+
+class LocalRuntimeScanResult(BaseModel):
+    ok: bool
+    runtimes: list[LocalRuntime] = Field(default_factory=list)
+    message: str | None = None
+    scanned: list[str] = Field(default_factory=list)
 
 
 class ProjectCreate(BaseModel):
@@ -169,12 +185,43 @@ class TransformMetadata(BaseModel):
     orientation: str
     alpha_handling: str
     padding: list[int]
+    operations: list[str] = Field(default_factory=list)
 
 
 class PreprocessOut(BaseModel):
     image_id: str
     metadata: TransformMetadata
     preview_data_url: str
+
+
+class SpotColor(BaseModel):
+    """A named production swatch. ``pantone`` is optional because not every
+    shop uses Pantone names, but when supplied it is emitted as ``data-ink``."""
+
+    name: str = Field(min_length=1, max_length=80)
+    hex: str
+    pantone: str | None = Field(default=None, max_length=80)
+
+    @field_validator("hex")
+    @classmethod
+    def _spot_hex(cls, value: str) -> str:
+        raw = value.strip().lstrip("#")
+        if len(raw) not in {3, 6} or any(c not in "0123456789abcdefABCDEF" for c in raw):
+            raise ValueError(f"spot colour must be 3- or 6-digit hex, got {value!r}")
+        return "#" + raw.lower()
+
+
+class PreflightIssue(BaseModel):
+    severity: Literal["error", "warning", "info"]
+    code: str
+    message: str
+    count: int = 1
+
+
+class PreflightReport(BaseModel):
+    ok: bool
+    issues: list[PreflightIssue] = Field(default_factory=list)
+    metrics: dict[str, Any] = Field(default_factory=dict)
 
 
 class GenerationSettings(BaseModel):
@@ -217,6 +264,20 @@ class GenerationSettings(BaseModel):
     target_palette: list[str] | None = None
     palette_tolerance: float = Field(default=1.0, ge=0.0, le=2.0)
     palette_remap: dict[str, str] | None = None
+
+    # Production / print preparation (review 4.4, 4.6).
+    spot_colors: list[SpotColor] = Field(default_factory=list)
+    knockout: bool = False
+    overprint_fill: bool = False
+    overprint_stroke: bool = False
+    min_stroke_mm: float | None = Field(default=None, ge=0.0, le=100.0)
+    min_gap_mm: float | None = Field(default=None, ge=0.0, le=100.0)
+    preflight: bool = True
+    trace_mode: Literal["outline", "centerline"] = "outline"
+    kerf_mm: float = Field(default=0.0, ge=0.0, le=20.0)
+    cut_layers: bool = False
+    fit_primitives: bool = True
+    fit_gradients: bool = True
 
     @field_validator("target_palette")
     @classmethod
@@ -266,6 +327,58 @@ class GenerationCreate(BaseModel):
 
 class ResumeRequest(BaseModel):
     last_valid_svg: str | None = None
+
+
+class ApiKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    scopes: list[Literal["read", "generate", "export", "admin"]] = Field(
+        default_factory=lambda: ["read", "generate", "export"]
+    )
+
+
+class ApiKeyOut(BaseModel):
+    id: str
+    name: str
+    scopes: list[str]
+    created_at: str
+    last_used_at: str | None = None
+    revoked: bool = False
+    token: str | None = None
+
+
+class BatchCreate(BaseModel):
+    project_id: str
+    image_ids: list[str] = Field(min_length=1, max_length=500)
+    provider_id: str
+    settings: GenerationSettings = Field(default_factory=GenerationSettings)
+    output_formats: list[Literal["svg", "svgz", "pdf", "eps", "dxf", "ase"]] = Field(
+        default_factory=lambda: ["svg"]
+    )
+    jobs: int = Field(default=2, ge=1, le=8)
+
+
+class BatchItemOut(BaseModel):
+    id: str
+    image_id: str
+    generation_id: str | None = None
+    status: str
+    error: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class BatchOut(BaseModel):
+    id: str
+    project_id: str
+    provider_id: str
+    settings: dict[str, Any]
+    output_formats: list[str]
+    jobs: int = 2
+    status: str
+    error: str | None = None
+    created_at: str
+    updated_at: str
+    items: list[BatchItemOut] = Field(default_factory=list)
 
 
 class GenerationOut(ORMModel):
@@ -367,11 +480,12 @@ class ExportRequest(BaseModel):
     svg: str
     format: Literal[
         "svg", "svg-browser", "svg-editor", "svg-compact", "svgz",
-        "pdf", "eps", "dxf", "raw", "project",
+        "pdf", "eps", "dxf", "ase", "raw", "project",
     ]
     project: dict[str, Any] | None = None
     dpi: int = Field(default=96, ge=24, le=1200)
     units: Literal["mm", "in"] = "mm"
+    bleed_mm: float = Field(default=0.0, ge=0.0, le=50.0)
     # When given, the server attaches provenance and a fresh certificate
     # measured on the exported bytes. The record is read server-side so the
     # client cannot assert a provider or model it did not use.

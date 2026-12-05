@@ -14,6 +14,7 @@ from typing import Any
 from app.engines.accessibility import DEFAULT_TITLE, describe_artifact, ensure_accessibility
 from app.engines.artifact import measure
 from app.engines.assurance import attach_certificate
+from app.engines.spot_colors import ase_bytes
 from app.engines.svg_security import localname, parse_xml, sanitize_svg
 
 # Lean profiles stay lean: no certificate or provenance metadata is attached,
@@ -170,6 +171,22 @@ def _vector_drawing(safe_svg: str):
     return drawing, renderPDF, renderPS
 
 
+def _with_bleed(drawing, bleed_mm: float, units: str):
+    """Wrap a reportlab drawing in a page box with a uniform bleed."""
+    if bleed_mm <= 0:
+        return drawing
+    from reportlab.graphics.shapes import Drawing, Group
+
+    points_per_unit = 72.0 / 25.4 if units == "mm" else 72.0
+    bleed = bleed_mm * points_per_unit
+    wrapper = Drawing(drawing.width + 2 * bleed, drawing.height + 2 * bleed)
+    group = Group()
+    group.add(drawing)
+    group.translate(bleed, bleed)
+    wrapper.add(group)
+    return wrapper
+
+
 def _dxf_bytes(safe_svg: str, dpi: int, units: str) -> bytes:
     import ezdxf
 
@@ -185,7 +202,13 @@ def _dxf_bytes(safe_svg: str, dpi: int, units: str) -> bytes:
         d = element.get("d", "")
         if not d:
             continue
-        layer = element.get("fill") or element.get("stroke") or "DEFAULT"
+        layer = (
+            element.get("data-ink")
+            or element.get("data-cut")
+            or element.get("fill")
+            or element.get("stroke")
+            or "DEFAULT"
+        )
         layer = re.sub(r"[^A-Za-z0-9_#.-]", "_", layer)[:32] or "DEFAULT"
         if layer not in document.layers:
             document.layers.add(layer)
@@ -214,6 +237,7 @@ def build_export(
     provenance: dict[str, Any] | None = None,
     dpi: int = 96,
     units: str = "mm",
+    bleed_mm: float = 0.0,
 ) -> dict[str, Any]:
     if format_ in {"svg", "svg-browser", "svg-editor", "svg-compact"}:
         return {
@@ -227,6 +251,7 @@ def build_export(
     if format_ in {"pdf", "eps"}:
         safe = _profile_svg(svg, "svg-editor", provenance)
         drawing, render_pdf, render_ps = _vector_drawing(safe)
+        drawing = _with_bleed(drawing, bleed_mm, units)
         buffer = io.BytesIO()
         if format_ == "pdf":
             render_pdf.drawToFile(drawing, buffer)
@@ -238,6 +263,9 @@ def build_export(
     if format_ == "dxf":
         safe = _profile_svg(svg, "svg-editor", provenance)
         return _binary(_dxf_bytes(safe, dpi, units), "application/dxf", f"{filename}.dxf")
+    if format_ == "ase":
+        safe = _profile_svg(svg, "svg-editor", provenance)
+        return _binary(ase_bytes(safe), "application/octet-stream", f"{filename}.ase")
     if format_ == "raw":
         return {
             "content": svg,

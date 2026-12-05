@@ -103,8 +103,11 @@ async def discover_models(
             message="Built-in local providers are deterministic and expose no model catalogue.",
         )
 
-    # Raises ValidationError (HTTP 400) for unsafe or malformed URLs.
-    base = validate_provider_url(data.get("base_url"), settings.allow_local_providers)
+    # Raises ValidationError (HTTP 400) for unsafe or malformed URLs. The
+    # local-model type is loopback-only by design, so loopback is always
+    # permitted for it regardless of the global ALLOW_LOCAL_PROVIDERS gate.
+    allow_local = settings.allow_local_providers or provider_type == "local-model"
+    base = validate_provider_url(data.get("base_url"), allow_local)
 
     secret = _resolve_key(data.get("api_key"), data.get("api_key_env")) or _resolve_key(
         stored_key, stored_key_env

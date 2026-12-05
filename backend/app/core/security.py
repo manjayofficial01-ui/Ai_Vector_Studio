@@ -23,6 +23,18 @@ _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 _PUBLIC_PATHS = frozenset({"/health", "/docs", "/redoc", "/openapi.json"})
 
 
+def _required_scope(method: str, path: str) -> str:
+    if path.endswith("/download") or path.startswith("/api/v1/export"):
+        return "export"
+    if path.startswith("/api/v1/keys"):
+        return "admin"
+    if method in _MUTATING:
+        if "/generations" in path or "/batches" in path:
+            return "generate"
+        return "admin"
+    return "read"
+
+
 def _header(headers: list[tuple[bytes, bytes]], name: str) -> str | None:
     target = name.lower().encode()
     for key, value in headers:
@@ -65,7 +77,7 @@ class SecurityMiddleware:
             is_api
             and method != "OPTIONS"  # CORS preflight carries no credential
             and path not in _PUBLIC_PATHS
-            and not self._authorized(headers, query, client_host)
+            and not await self._authorized(headers, query, client_host, method, path)
         ):
             await self._respond(
                 scope,
@@ -78,7 +90,9 @@ class SecurityMiddleware:
             )
             return
 
-        if is_api and method in _MUTATING and not self._origin_allowed(headers, client_host):
+        if is_api and method in _MUTATING and not await self._origin_allowed(
+            headers, client_host, method, path
+        ):
             await self._respond(
                 scope, send, JSONResponse({"detail": "Cross-origin mutation rejected"}, status_code=403)
             )
@@ -120,8 +134,13 @@ class SecurityMiddleware:
                 JSONResponse({"detail": "Request body exceeds the configured JSON limit"}, status_code=413),
             )
 
-    def _authorized(
-        self, headers: list[tuple[bytes, bytes]], query: str, client_host: str
+    async def _authorized(
+        self,
+        headers: list[tuple[bytes, bytes]],
+        query: str,
+        client_host: str,
+        method: str = "",
+        path: str = "",
     ) -> bool:
         supplied = _header(headers, "authorization") or ""
         bearer = supplied[7:].strip() if supplied.lower().startswith("bearer ") else ""
@@ -129,8 +148,23 @@ class SecurityMiddleware:
         # supplied tokens, so decode the SSE query value before comparing it.
         query_token = parse_qs(query, keep_blank_values=True).get("token", [""])[0]
         candidate = bearer or query_token
+
+        if self.token and candidate and hmac.compare_digest(candidate, self.token):
+            return True
+        if candidate:
+            from app.db import repository as repo
+
+            record = await repo.get_api_key_by_token(candidate)
+            if record is None:
+                return False
+            scopes = set(record.get("scopes") or [])
+            required = _required_scope(method, path)
+            if "admin" not in scopes and required not in scopes:
+                return False
+            await repo.touch_api_key(record["id"])
+            return True
         if self.token:
-            return bool(candidate) and hmac.compare_digest(candidate, self.token)
+            return False
         if client_host in _LOOPBACK:
             return True
         if settings.trust_test_client and client_host == "testclient":
@@ -142,7 +176,13 @@ class SecurityMiddleware:
                 return False
         return False
 
-    def _origin_allowed(self, headers: list[tuple[bytes, bytes]], client_host: str) -> bool:
+    async def _origin_allowed(
+        self,
+        headers: list[tuple[bytes, bytes]],
+        client_host: str,
+        method: str = "",
+        path: str = "",
+    ) -> bool:
         origin = _header(headers, "origin")
         if not origin:
             return True
@@ -150,7 +190,7 @@ class SecurityMiddleware:
             return True
         if (_header(headers, "sec-fetch-site") or "").lower() in {"same-origin", "none"}:
             return True
-        return bool(self.token) and self._authorized(headers, "", client_host)
+        return await self._authorized(headers, "", client_host, method, path)
 
     def _limited_receive(self, receive: Receive, limit: int) -> Receive:
         total = 0

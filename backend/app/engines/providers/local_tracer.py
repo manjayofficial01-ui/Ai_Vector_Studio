@@ -11,6 +11,7 @@ from app.engines.providers.base import (
     GenerationRequest,
     normalize_usage,
 )
+from app.engines.centerline import trace_centerline
 from app.engines.tracer import trace_image_to_svg
 from app.models.schemas import Capabilities, ProviderTestResult
 
@@ -45,7 +46,8 @@ class LocalTracerProvider(BaseProvider):
             if request.original_image_path and request.original_image_path.exists()
             else request.image_path
         )
-        svg = await asyncio.to_thread(trace_image_to_svg, source, request.settings)
+        tracer = trace_centerline if request.settings.trace_mode == "centerline" else trace_image_to_svg
+        svg = await asyncio.to_thread(tracer, source, request.settings)
         chunk_size = 4096
         for offset in range(0, len(svg), chunk_size):
             yield GenerationChunk(delta=svg[offset : offset + chunk_size], estimated=True)

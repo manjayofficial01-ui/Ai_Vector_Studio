@@ -67,7 +67,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         notify('success', 'SVG source copied');
         return;
       }
-      if (kind === 'svg' || kind === 'svg-browser' || kind === 'svg-editor' || kind === 'svg-compact' || kind === 'svgz' || kind === 'pdf' || kind === 'eps' || kind === 'dxf' || kind === 'raw' || kind === 'project') {
+      if (kind === 'svg' || kind === 'svg-browser' || kind === 'svg-editor' || kind === 'svg-compact' || kind === 'svgz' || kind === 'pdf' || kind === 'eps' || kind === 'dxf' || kind === 'ase' || kind === 'raw' || kind === 'project') {
         const result = await api.exportFile(
           document,
           kind,
@@ -176,6 +176,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
                 ['svg-compact', 'SVG — compact'],
                 ['svgz', 'SVGZ — compressed'],
                 ['dxf', 'DXF — CAD / laser (mm)'],
+                ['ase', 'ASE — Adobe swatches'],
                 ['eps', 'EPS — PostScript vector'],
                 ['pdf', 'PDF — true vector'],
                 ['png', 'PNG — 2048px'],
