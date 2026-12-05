@@ -1,7 +1,7 @@
 /** True layered PSD export: every top-level SVG element becomes a Photoshop layer. */
 
 import { FRIENDLY_TAGS, isElementVisible } from '../store/editor';
-import { download, rasterize } from './export';
+import { download, fitSvgDimensions, rasterize } from './export';
 
 const DRAWABLE_TAGS = new Set([
   'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'image', 'use',
@@ -14,6 +14,7 @@ interface TopLayer {
   name: string;
   visible: boolean;
   node: Element;
+  childIndex: number;
 }
 
 /** Data for one PSD layer record: cropped RGBA pixels plus its canvas rect. */
@@ -32,37 +33,56 @@ function titleize(id: string): string {
   return id.replace(/[-_]+/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-/** Split an SVG document into its top-level drawable layers, mirroring the layer tree. */
-export function splitTopLayers(svg: string): TopLayer[] | null {
+function parseTopLayers(svg: string): { document: Document; layers: TopLayer[] } | null {
   const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
   if (document.getElementsByTagName('parsererror').length) return null;
   const root = document.documentElement;
   if (root.localName !== 'svg') return null;
   const counters: Record<string, number> = {};
   const layers: TopLayer[] = [];
-  for (const child of Array.from(root.children)) {
-    if (!DRAWABLE_TAGS.has(child.localName)) continue;
+  Array.from(root.children).forEach((child, childIndex) => {
+    if (!DRAWABLE_TAGS.has(child.localName)) return;
     counters[child.localName] = (counters[child.localName] ?? 0) + 1;
     const rawId = child.getAttribute('id');
     const name = rawId
       ? titleize(rawId)
       : `${FRIENDLY_TAGS[child.localName] ?? child.localName} ${counters[child.localName]}`;
-    layers.push({ name, visible: isElementVisible(child), node: child });
-  }
-  return layers.length ? layers : null;
+    layers.push({ name, visible: isElementVisible(child), node: child, childIndex });
+  });
+  return layers.length ? { document, layers } : null;
+}
+
+/** Split an SVG document into its top-level drawable layers, mirroring the layer tree. */
+export function splitTopLayers(svg: string): TopLayer[] | null {
+  return parseTopLayers(svg)?.layers ?? null;
 }
 
 /** Rasterize one top-level element alone (all drawable siblings hidden) with transparency. */
 async function rasterizeIsolated(
   document: Document,
-  target: Element,
+  targetIndex: number,
   width: number,
   height: number,
 ): Promise<ImageData> {
   const clone = document.documentElement.cloneNode(true) as Element;
-  const index = Array.from(document.documentElement.children).indexOf(target);
   Array.from(clone.children).forEach((child, position) => {
-    if (position === index || !DRAWABLE_TAGS.has(child.localName)) return;
+    if (position === targetIndex) {
+      // Hidden SVG layers still carry their pixels in PSD with the hidden flag.
+      child.removeAttribute('display');
+      child.removeAttribute('visibility');
+      const style = child.getAttribute('style');
+      if (style) {
+        const cleaned = style
+          .split(';')
+          .map((s) => s.trim())
+          .filter((s) => s && !/^display\s*:\s*none$/i.test(s) && !/^visibility\s*:\s*hidden$/i.test(s))
+          .join('; ');
+        if (cleaned) child.setAttribute('style', cleaned);
+        else child.removeAttribute('style');
+      }
+      return;
+    }
+    if (!DRAWABLE_TAGS.has(child.localName)) return;
     child.setAttribute('display', 'none');
   });
   const svg = new XMLSerializer().serializeToString(clone);
@@ -361,16 +381,16 @@ export async function buildLayeredPsd(
   svg: string,
   options: LayeredPsdOptions,
 ): Promise<{ parts: Uint8Array[]; layerCount: number } | null> {
-  const layers = splitTopLayers(svg);
-  if (!layers) return null;
-  const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
-  if (document.getElementsByTagName('parsererror').length) return null;
+  const parsed = parseTopLayers(svg);
+  if (!parsed) return null;
+  const { document, layers } = parsed;
+  const fitted = fitSvgDimensions(svg, Math.max(options.width, options.height));
 
   const layerData: PsdLayerData[] = [];
   for (const [index, layer] of layers.entries()) {
     options.onProgress?.(index, layers.length);
     await yieldToUi();
-    const image = await rasterizeIsolated(document, layer.node, options.width, options.height);
+    const image = await rasterizeIsolated(document, layer.childIndex, fitted.width, fitted.height);
     const bounds = alphaBounds(image.data, image.width, image.height);
     if (bounds) {
       layerData.push({
@@ -394,7 +414,7 @@ export async function buildLayeredPsd(
   if (layerData.length === 0) return null;
   options.onProgress?.(layers.length, layers.length);
 
-  const canvas = await rasterize(svg, options.width, options.height);
+  const canvas = await rasterize(svg, fitted.width, fitted.height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available');
   const composite = context.getImageData(0, 0, canvas.width, canvas.height).data;

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { encodeLayeredPsd, type PsdLayerData } from '../engines/psd';
+import { describe, expect, it, vi } from 'vitest';
+import * as exportEngine from '../engines/export';
+import { buildLayeredPsd, encodeLayeredPsd, type PsdLayerData } from '../engines/psd';
 
 // Canvas 4x4. Layer A "Group 1": 2x2 red block at (1,1), visible.
 // Layer B "Path 1": full 4x4 white at half alpha, hidden. Written bottom-to-top.
@@ -112,5 +113,49 @@ describe('layered PSD encoder', () => {
     expect(data.getInt32(72, false)).toBe(0); // top
     expect(data.getInt32(80, false)).toBe(0); // bottom = top + 0
     expect(data.getUint32(92, false)).toBe(2); // channel data: compression marker only
+  });
+
+  it('isolates each layer individually without hiding the target layer and preserves aspect ratio', async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">' +
+      '<rect id="bg" width="200" height="100" fill="#ff0000"/>' +
+      '<circle id="dot" cx="100" cy="50" r="20" fill="#00ff00" display="none"/>' +
+      '</svg>';
+
+    const seenSvgs: Array<{ svg: string; width: number; height: number }> = [];
+    const spy = vi.spyOn(exportEngine, 'rasterize').mockImplementation(async (docSvg, width, height) => {
+      seenSvgs.push({ svg: docSvg, width, height });
+      const data = new Uint8ClampedArray(width * height * 4);
+      // Paint one opaque pixel so alphaBounds is non-null.
+      data[0] = 255;
+      data[3] = 255;
+      return {
+        width,
+        height,
+        getContext: () => ({ getImageData: () => ({ width, height, data }) }),
+      } as unknown as HTMLCanvasElement;
+    });
+
+    try {
+      const built = await buildLayeredPsd(svg, { width: 200, height: 200, dpi: 300 });
+      expect(built).not.toBeNull();
+      expect(built!.layerCount).toBe(2);
+      // 2 isolated layers + 1 composite, all fitted to 200x100 (2:1).
+      expect(seenSvgs).toHaveLength(3);
+      for (const call of seenSvgs) {
+        expect(call.width).toBe(200);
+        expect(call.height).toBe(100);
+      }
+      // Layer 1 (#bg): #bg is visible, #dot is hidden.
+      const layer1Doc = new DOMParser().parseFromString(seenSvgs[0].svg, 'image/svg+xml');
+      expect(layer1Doc.getElementById('bg')?.getAttribute('display')).toBeNull();
+      expect(layer1Doc.getElementById('dot')?.getAttribute('display')).toBe('none');
+      // Layer 2 (#dot): #dot is un-hidden for pixel extraction, #bg is hidden.
+      const layer2Doc = new DOMParser().parseFromString(seenSvgs[1].svg, 'image/svg+xml');
+      expect(layer2Doc.getElementById('dot')?.getAttribute('display')).toBeNull();
+      expect(layer2Doc.getElementById('bg')?.getAttribute('display')).toBe('none');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

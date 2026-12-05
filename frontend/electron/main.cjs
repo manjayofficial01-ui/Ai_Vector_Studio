@@ -276,7 +276,7 @@ function buildMenu() {
           click: () => {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
-              title: 'Ai_Vector_Studio',
+              title: `Ai_Vector_Studio v${app.getVersion()}`,
               message: `Ai_Vector_Studio ${app.getVersion()}`,
               detail:
                 'Model-agnostic AI image-to-vector reconstruction.\n' +
@@ -403,7 +403,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    title: 'Ai_Vector_Studio',
+    title: `Ai_Vector_Studio v${app.getVersion()}`,
     icon: appIcon(),
     backgroundColor: '#0B0D10',
     webPreferences: {

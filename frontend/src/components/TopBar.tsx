@@ -13,6 +13,7 @@ import { Button, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
 import { copyText } from '../engines/export';
 import { saveExport } from '../engines/saveAs';
+import pkg from '../../package.json';
 
 interface Props {
   onNewProject: () => void;
@@ -77,6 +78,12 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
   const active = providers.find((provider) => provider.id === providerId);
   const document = finalSvg || previewSvg;
   const busy = status === 'generating' || status === 'connecting' || status === 'validating' || status === 'continuing';
+  const appVersion = pkg.version;
+
+  useEffect(() => {
+    window.document.title = `Ai_Vector_Studio v${appVersion}`;
+  }, [appVersion]);
+
   const baseName = slugify(project?.title) || 'vector-studio';
 
   /** Close the menu; keyboard dismissals return focus to the trigger. */
@@ -144,12 +151,12 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
       });
       if (outcome.canceled) return;
       const detail =
-        kind === 'psd'
+        outcome.format === 'psd'
           ? outcome.note?.startsWith('layered:')
             ? ` (${outcome.note.slice('layered:'.length)} layers)`
             : ' (flattened)'
           : '';
-      notify('success', `${nameOf(kind)} saved as ${outcome.filename}${detail}`);
+      notify('success', `${nameOf(outcome.format)} saved as ${outcome.filename}${detail}`);
     } catch (error) {
       notify('error', (error as Error).message);
     } finally {
@@ -167,6 +174,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           <path d="M6 16.5 10 8l3.2 5.2L15.5 10l2.8 6.5" fill="none" stroke="var(--accent-ink)" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <span className="whitespace-nowrap text-body font-medium tracking-[-0.02em] max-sm:hidden">Ai_Vector_Studio</span>
+        <span className="whitespace-nowrap text-micro text-muted vs-numeric max-sm:hidden">v{appVersion}</span>
       </div>
 
       <div className="h-5 w-px bg-border" />

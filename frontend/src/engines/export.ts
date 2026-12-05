@@ -75,6 +75,53 @@ export function downloadExportResult(
   download(new Blob([bytes], { type: result.mime }), filename);
 }
 
+function parseSvgLength(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.endsWith('%')) return null;
+  const parsed = Number.parseFloat(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * Compute raster dimensions fitted within `maxDimension` while preserving the
+ * SVG's intrinsic aspect ratio (from viewBox, or numeric width/height).
+ */
+export function fitSvgDimensions(svg: string, maxDimension: number): { width: number; height: number } {
+  const safeMax = Math.max(1, Math.min(8192, Math.round(maxDimension)));
+  let aspect = 1;
+  try {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (root && root.localName === 'svg') {
+      const viewBox = root.getAttribute('viewBox');
+      let vbW: number | null = null;
+      let vbH: number | null = null;
+      if (viewBox) {
+        const parts = viewBox.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && Number.isFinite(parts[2]) && Number.isFinite(parts[3]) && parts[2] > 0 && parts[3] > 0) {
+          vbW = parts[2];
+          vbH = parts[3];
+        }
+      }
+      const attrW = parseSvgLength(root.getAttribute('width'));
+      const attrH = parseSvgLength(root.getAttribute('height'));
+      const preserve = root.getAttribute('preserveAspectRatio')?.trim();
+      if (vbW && vbH) {
+        aspect = preserve === 'none' && attrW && attrH ? attrW / attrH : vbW / vbH;
+      } else if (attrW && attrH) {
+        aspect = attrW / attrH;
+      }
+    }
+  } catch {
+    // Fallback to square if DOMParser is unavailable or SVG is malformed.
+  }
+  if (aspect >= 1) {
+    return { width: safeMax, height: Math.max(1, Math.round(safeMax / aspect)) };
+  }
+  return { width: Math.max(1, Math.round(safeMax * aspect)), height: safeMax };
+}
+
 export async function rasterize(
   svg: string,
   width: number,
@@ -85,8 +132,10 @@ export async function rasterize(
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.min(8192, Math.round(width)));
   canvas.height = Math.max(1, Math.min(8192, Math.round(height)));
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { colorSpace: 'srgb' }) ?? canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
   if (background) {
     context.fillStyle = background;
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -371,19 +420,22 @@ export async function encodeIco(canvas: HTMLCanvasElement): Promise<Uint8Array> 
 
 export async function exportRaster(svg: string, filename: string, options: RasterOptions): Promise<void> {
   const mime = RASTER_MIME[options.format];
-  if (options.format === 'png' || options.format === 'jpeg' || options.format === 'webp') {
-    const canvas = await rasterize(svg, options.width, options.height, options.background);
-    const blob = await canvasToBlob(canvas, mime, options.quality);
-    download(blob, filename);
-    return;
-  }
   if (options.format === 'ico') {
     const canvas = await rasterize(svg, options.width, options.height, options.background, true);
     const icon = await encodeIco(canvas);
     download(new Blob([icon as BlobPart], { type: mime }), filename);
     return;
   }
-  const canvas = await rasterize(svg, options.width, options.height, options.background);
+  const fitted = fitSvgDimensions(svg, Math.max(options.width, options.height));
+  const background =
+    options.background ?? (options.format === 'jpeg' || options.format === 'bmp' ? '#ffffff' : undefined);
+  if (options.format === 'png' || options.format === 'jpeg' || options.format === 'webp') {
+    const canvas = await rasterize(svg, fitted.width, fitted.height, background);
+    const blob = await canvasToBlob(canvas, mime, options.quality);
+    download(blob, filename);
+    return;
+  }
+  const canvas = await rasterize(svg, fitted.width, fitted.height, background);
   const pixels = canvasPixels(canvas);
   if (options.format === 'tiff') {
     download(

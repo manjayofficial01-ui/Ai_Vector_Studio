@@ -1,7 +1,6 @@
 /** Format-aware saving: one format table for the native dialog and every encode path. */
 
 import { api } from '../api/client';
-import { COLOR } from '../styles/colorTokens';
 import {
   canvasToBlob,
   download,
@@ -9,6 +8,7 @@ import {
   encodeIco,
   encodePsd,
   encodeTiff,
+  fitSvgDimensions,
   rasterize,
 } from './export';
 import { buildLayeredPsd } from './psd';
@@ -136,26 +136,27 @@ export async function buildArtifact(svg: string, format: string, options: BuildO
         : new TextEncoder().encode(result.content);
     return { bytes, extension, mime: result.mime };
   }
+  const fitted = fitSvgDimensions(svg, 2048);
   if (format === 'png') {
-    return { bytes: await rasterBytes(svg, 2048, 2048, undefined, 'image/png'), extension, mime: 'image/png' };
+    return { bytes: await rasterBytes(svg, fitted.width, fitted.height, undefined, 'image/png'), extension, mime: 'image/png' };
   }
   if (format === 'jpeg') {
     return {
-      bytes: await rasterBytes(svg, 2048, 2048, COLOR.neutral50, 'image/jpeg', 0.92),
+      bytes: await rasterBytes(svg, fitted.width, fitted.height, '#ffffff', 'image/jpeg', 0.92),
       extension,
       mime: 'image/jpeg',
     };
   }
   if (format === 'webp') {
-    return { bytes: await rasterBytes(svg, 2048, 2048, undefined, 'image/webp', 0.92), extension, mime: 'image/webp' };
+    return { bytes: await rasterBytes(svg, fitted.width, fitted.height, undefined, 'image/webp', 0.92), extension, mime: 'image/webp' };
   }
   if (format === 'tiff') {
-    const canvas = await rasterize(svg, 2048, 2048);
+    const canvas = await rasterize(svg, fitted.width, fitted.height);
     const pixels = pixelsOf(canvas);
     return { bytes: encodeTiff(pixels, canvas.width, canvas.height, 300), extension, mime: 'image/tiff' };
   }
   if (format === 'bmp') {
-    const canvas = await rasterize(svg, 2048, 2048, COLOR.neutral50);
+    const canvas = await rasterize(svg, fitted.width, fitted.height, '#ffffff');
     const pixels = pixelsOf(canvas);
     return { bytes: encodeBmp(pixels, canvas.width, canvas.height), extension, mime: 'image/bmp' };
   }
@@ -166,8 +167,8 @@ export async function buildArtifact(svg: string, format: string, options: BuildO
   if (format === 'psd') {
     try {
       const layered = await buildLayeredPsd(svg, {
-        width: 2048,
-        height: 2048,
+        width: fitted.width,
+        height: fitted.height,
         dpi: 300,
         onProgress: options.onProgress,
       });
@@ -182,7 +183,7 @@ export async function buildArtifact(svg: string, format: string, options: BuildO
     } catch {
       // fall through to flattened
     }
-    const canvas = await rasterize(svg, 2048, 2048);
+    const canvas = await rasterize(svg, fitted.width, fitted.height);
     const pixels = pixelsOf(canvas);
     return {
       bytes: encodePsd(pixels, canvas.width, canvas.height, 300),

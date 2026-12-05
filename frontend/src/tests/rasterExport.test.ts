@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeBmp, encodePsd, encodeTiff } from '../engines/export';
+import { encodeBmp, encodePsd, encodeTiff, fitSvgDimensions } from '../engines/export';
 
 const WIDTH = 2;
 const HEIGHT = 2;
@@ -65,6 +65,41 @@ describe('PSD encoder', () => {
     expect(bytes[68 + WIDTH * HEIGHT + 1]).toBe(255);
     // Alpha plane last: all opaque.
     expect(bytes[68 + 3 * WIDTH * HEIGHT]).toBe(255);
+  });
+});
+
+describe('raster aspect-ratio consistency', () => {
+  const WIDE_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect width="200" height="100" fill="#ff0000"/></svg>';
+  const TALL_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200"><rect width="100" height="200" fill="#00ff00"/></svg>';
+
+  it('fits wide, tall, and percentage-sized SVGs to their aspect ratio within 2048px', () => {
+    expect(fitSvgDimensions(WIDE_SVG, 2048)).toEqual({ width: 2048, height: 1024 });
+    expect(fitSvgDimensions(TALL_SVG, 2048)).toEqual({ width: 1024, height: 2048 });
+    expect(
+      fitSvgDimensions('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"/>', 2048),
+    ).toEqual({ width: 2048, height: 1024 });
+    expect(
+      fitSvgDimensions('<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 400 300"/>', 2048),
+    ).toEqual({ width: 2048, height: 1536 });
+    expect(
+      fitSvgDimensions(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"/>',
+        2048,
+      ),
+    ).toEqual({ width: 2048, height: 683 });
+  });
+
+  it('encodeTiff writes non-square fitted dimensions into IFD tags without stretching', () => {
+    const fitted = fitSvgDimensions(WIDE_SVG, 200);
+    expect(fitted).toEqual({ width: 200, height: 100 });
+    const pixels = new Uint8ClampedArray(fitted.width * fitted.height * 4);
+    const tiff = encodeTiff(pixels, fitted.width, fitted.height, 300);
+    const view = new DataView(tiff.buffer);
+    expect(view.getUint32(10 + 0 * 12 + 8, true)).toBe(200); // ImageWidth
+    expect(view.getUint32(10 + 1 * 12 + 8, true)).toBe(100); // ImageLength
+    expect(view.getUint32(10 + 8 * 12 + 8, true)).toBe(200 * 100 * 4); // StripByteCounts
   });
 });
 
