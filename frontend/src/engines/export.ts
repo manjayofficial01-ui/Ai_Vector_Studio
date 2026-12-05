@@ -40,6 +40,22 @@ export function downloadText(content: string, filename: string, mime: string): v
   download(new Blob([content], { type: mime }), filename);
 }
 
+export function downloadExportResult(result: {
+  content: string;
+  mime: string;
+  filename: string;
+  encoding?: 'base64';
+}): void {
+  if (result.encoding !== 'base64') {
+    downloadText(result.content, result.filename, result.mime);
+    return;
+  }
+  const binary = atob(result.content);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  download(new Blob([bytes], { type: result.mime }), result.filename);
+}
+
 export async function rasterize(
   svg: string,
   width: number,

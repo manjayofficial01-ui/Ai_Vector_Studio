@@ -239,3 +239,13 @@ Verify the v0.3.0 installer on a clean Windows machine and decide whether to fun
 
 ## Exact next step (current)
 Verify the v0.3.1 installer on a clean Windows machine, including the window/taskbar icon and native menu contrast in both themes. Code signing remains unfunded/UNVERIFIED.
+
+## Review-driven hardening cycle (2026-12-05, current session)
+
+- **Mode:** `harden` / `modernize` on branch `harden/2026-12-05`, created from `15c8d5a`. No push/publish performed.
+- **Source:** full 20-page external review PDF distilled into `docs/product/REVIEW-DISTILLATION-2026-12-05.md` with coverage ledger, Importance Scores, mandatory overlays and four evidence lanes. All 16 defect claims were independently verified against source; three review nuances corrected (S1 surface, S2 Pillow guard, S3 status codes).
+- **Baseline:** `docs/product/BASELINE-2026-12-05.md` — backend 124 passed, frontend 51 passed, typecheck clean.
+- **Implemented:** S1, S2, S3, S4, S5, S7, S8, S9, S10, S12, S13, S14; S15 clarified as escaped-`url()` matcher with comment. Added undo/redo + autosave + revision routes and server-side SVGZ/PDF/EPS/DXF exports.
+- **Observed verification:** backend **137 passed**; frontend **55 passed**; `tsc --noEmit` clean; `vite build` clean. Export smoke test decodes real `%PDF-`, `%!PS-Adobe`, gzip and DXF SECTION payloads.
+- **Deferred with evidence:** S6 (DNS TOCTOU remains; TLS blocks obvious exploit), S11 (per-delta SQLite commits remain), batch/CLI/scoped keys, offline model, spot colours/preflight, centreline, benchmark.
+- **Exact next step:** independently review the diff, then decide whether to bump version/package a new installer and push the branch. Both are external/irreversible actions requiring explicit fresh approval.

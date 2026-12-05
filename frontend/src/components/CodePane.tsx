@@ -13,7 +13,7 @@ export function CodePane() {
     rawOutput,
     previewSvg,
     finalSvg,
-    setFinalSvg,
+    recordCodeEdit,
     validation,
     status,
     theme,
@@ -48,7 +48,7 @@ export function CodePane() {
   const doReplaceAll = () => {
     if (!find || streaming) return;
     const next = source.split(find).join(replace);
-    setFinalSvg(next);
+    recordCodeEdit(next);
     notify('success', `Replaced ${source.split(find).length - 1} occurrence(s)`);
   };
 
@@ -62,7 +62,7 @@ export function CodePane() {
           label="Format document"
           disabled={streaming || !source}
           onClick={() => {
-            setFinalSvg(formatSvg(source));
+            recordCodeEdit(formatSvg(source));
             notify('success', 'Document formatted');
           }}
         >
@@ -104,7 +104,7 @@ export function CodePane() {
           readOnly={streaming}
           editable={!streaming}
           onChange={(value) => {
-            if (!streaming && value !== source) setFinalSvg(value);
+            if (!streaming && value !== source) recordCodeEdit(value);
           }}
           basicSetup={{
             lineNumbers: true,

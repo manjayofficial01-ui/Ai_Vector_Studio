@@ -16,6 +16,14 @@ import type {
 
 const BASE = '/api/v1';
 
+/** The desktop bridge supplies a per-launch token; hosted pages may inject one. */
+export function apiToken(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const bridge = (window as unknown as { desktopApi?: { token?: string } }).desktopApi;
+  const injected = (window as unknown as { __VECTOR_STUDIO_TOKEN__?: string }).__VECTOR_STUDIO_TOKEN__;
+  return bridge?.token || injected || undefined;
+}
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly details?: unknown) {
     super(message);
@@ -27,6 +35,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(apiToken() ? { Authorization: `Bearer ${apiToken()}` } : {}),
       ...init?.headers,
     },
   });
@@ -98,6 +107,19 @@ export const api = {
     settings: GenerationSettings;
   }) => request<Generation>('/generations', json('POST')(body)),
   getGeneration: (id: string) => request<Generation>(`/generations/${id}`),
+  saveSvg: (id: string, svg: string, label = 'manual-edit') =>
+    request<{ svg: string }>('/generations/' + id + '/svg', {
+      method: 'PATCH',
+      body: JSON.stringify({ svg, label }),
+    }),
+  listRevisions: (id: string) =>
+    request<Array<{ id: string; label: string; createdAt: string }>>(
+      `/generations/${id}/revisions`,
+    ),
+  restoreRevision: (id: string, revisionId: string) =>
+    request<{ svg: string }>(`/generations/${id}/revisions/${revisionId}/restore`, {
+      method: 'POST',
+    }),
   listGenerations: (projectId?: string) =>
     request<Generation[]>(`/generations${projectId ? `?project_id=${projectId}` : ''}`),
   getReplay: (id: string) =>
@@ -133,7 +155,7 @@ export const api = {
     project?: Record<string, unknown>,
     generationId?: string | null,
   ) =>
-    request<{ content: string; mime: string; filename: string }>(
+    request<{ content: string; mime: string; filename: string; encoding?: 'base64' }>(
       '/export',
       json('POST')({ svg, format, project, generation_id: generationId ?? undefined }),
     ),

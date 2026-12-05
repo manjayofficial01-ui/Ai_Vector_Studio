@@ -14,6 +14,10 @@ dependencies = [
   "httpx==0.28.1",
   "aiosqlite==0.20.0",
   "numpy==2.2.1",
+  "cryptography==44.0.0",
+  "ezdxf==1.4.1",
+  "reportlab==4.2.5",
+  "svglib==1.5.1",
 ]
 
 [project.scripts]

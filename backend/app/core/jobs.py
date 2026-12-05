@@ -1,25 +1,76 @@
-"""In-process job registry. Replace with Redis-backed streams for multi-worker deployment."""
+"""In-process job registry with bounded state and bounded concurrency."""
 
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 from typing import Any
 
+from app.config import settings
 from app.core.events import EventBroker
 
 BROKERS: dict[str, EventBroker] = {}
 CANCELS: dict[str, asyncio.Event] = {}
 TASKS: dict[str, asyncio.Task[Any]] = {}
+# A small LRU lets late SSE subscribers replay the terminal event after the
+# worker has released its registry entries.
+RECENT_BROKERS: OrderedDict[str, EventBroker] = OrderedDict()
+RECENT_LIMIT = 8
+_active = 0
+
+
+def try_acquire_slot() -> bool:
+    """Reserve a generation slot without blocking; false means retry later.
+
+    Check and increment happen without an await, so the counter is atomic with
+    respect to other coroutines on the single process event loop.
+    """
+    global _active
+    if _active >= settings.max_concurrent_generations:
+        return False
+    _active += 1
+    return True
+
+
+def release_slot() -> None:
+    global _active
+    _active = max(0, _active - 1)
+
+
+def active_slots() -> int:
+    return _active
+
+
+def reset_slots() -> None:
+    """Test-only reset for isolated fixtures."""
+    global _active
+    _active = 0
 
 
 def get_broker(job_id: str) -> EventBroker:
-    if job_id not in BROKERS:
-        BROKERS[job_id] = EventBroker(job_id)
-    return BROKERS[job_id]
+    if job_id in BROKERS:
+        return BROKERS[job_id]
+    if job_id in RECENT_BROKERS:
+        RECENT_BROKERS.move_to_end(job_id)
+        return RECENT_BROKERS[job_id]
+    broker = EventBroker(job_id)
+    BROKERS[job_id] = broker
+    return broker
 
 
 def has_broker(job_id: str) -> bool:
-    return job_id in BROKERS
+    return job_id in BROKERS or job_id in RECENT_BROKERS
+
+
+def _retire(job_id: str) -> None:
+    broker = BROKERS.pop(job_id, None)
+    if broker is not None:
+        RECENT_BROKERS[job_id] = broker
+        RECENT_BROKERS.move_to_end(job_id)
+        while len(RECENT_BROKERS) > RECENT_LIMIT:
+            RECENT_BROKERS.popitem(last=False)
+    CANCELS.pop(job_id, None)
+    TASKS.pop(job_id, None)
 
 
 def start_job(job_id: str) -> asyncio.Task[Any]:
@@ -52,6 +103,9 @@ def start_job(job_id: str) -> asyncio.Task[Any]:
             except Exception:
                 pass
             broker.finish()
+        finally:
+            _retire(job_id)
+            release_slot()
 
     task = asyncio.create_task(runner())
     TASKS[job_id] = task

@@ -11,9 +11,16 @@ from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from app.config import settings
-from app.core.errors import NotFoundError, ValidationError
+from app.core.errors import NotFoundError, RateLimitError, ValidationError
 from app.core.events import Event
-from app.core.jobs import cancel_job, get_broker, has_broker, start_job
+from app.core.jobs import (
+    cancel_job,
+    get_broker,
+    has_broker,
+    release_slot,
+    start_job,
+    try_acquire_slot,
+)
 from app.core.ids import new_id
 from app.db import repository as repo
 from app.engines.assurance import assure
@@ -22,6 +29,14 @@ from app.engines.fidelity import compare
 from app.engines.ingestion import ingest_image
 from app.engines.optimization import optimize
 from app.engines.parametric import GeometryError, default_rig, render_head
+
+
+def _reserve_slot() -> None:
+    if not try_acquire_slot():
+        raise RateLimitError(
+            "Too many generations are running",
+            {"retry_after": 2, "limit": settings.max_concurrent_generations},
+        )
 from app.engines.preprocessing import preprocess_image
 from app.engines.providers.discovery import discover_models
 from app.engines.providers.registry import create_provider, provider_types
@@ -47,6 +62,7 @@ from app.models.schemas import (
     ProviderTestResult,
     ProviderUpdate,
     ResumeRequest,
+    SaveSvgRequest,
     ValidateRequest,
 )
 
@@ -265,19 +281,24 @@ async def create_generation(payload: GenerationCreate) -> GenerationOut:
     if not create_provider(provider_record).capabilities().image_input:
         raise ValidationError("Selected provider does not accept image input")
     generation_id = new_id("gen")
-    record = await repo.create_generation(
-        {
-            "id": generation_id,
-            "project_id": payload.project_id,
-            "image_id": payload.image_id,
-            "provider_id": payload.provider_id,
-            "status": "queued",
-            "mode": payload.settings.mode,
-            "settings": payload.settings.model_dump(mode="json"),
-        }
-    )
-    await repo.update_generation(generation_id, {"status": "queued"})
-    start_job(generation_id)
+    _reserve_slot()
+    try:
+        record = await repo.create_generation(
+            {
+                "id": generation_id,
+                "project_id": payload.project_id,
+                "image_id": payload.image_id,
+                "provider_id": payload.provider_id,
+                "status": "queued",
+                "mode": payload.settings.mode,
+                "settings": payload.settings.model_dump(mode="json"),
+            }
+        )
+        await repo.update_generation(generation_id, {"status": "queued"})
+        start_job(generation_id)
+    except BaseException:
+        release_slot()
+        raise
     return _generation_out(record)
 
 
@@ -287,6 +308,56 @@ async def get_generation(generation_id: str) -> GenerationOut:
     if generation is None:
         raise NotFoundError("Generation not found")
     return _generation_out(generation)
+
+
+@router.patch("/generations/{generation_id}/svg")
+async def save_generation_svg(
+    generation_id: str, payload: SaveSvgRequest
+) -> dict[str, Any]:
+    """Persist a sanitised manual edit as a new, immutable revision."""
+    if await repo.get_generation(generation_id) is None:
+        raise NotFoundError("Generation not found")
+    checked = validate_svg(payload.svg, repair=False)
+    if not checked.valid or not checked.sanitized_svg:
+        raise ValidationError("Refusing to save unsafe SVG")
+    revision = await repo.add_revision(generation_id, payload.label, checked.sanitized_svg)
+    await repo.update_generation(
+        generation_id,
+        {
+            "svg": checked.sanitized_svg,
+            "validation": checked.model_dump(mode="json"),
+            "certificate": None,
+        },
+    )
+    return {"revision": revision, "svg": checked.sanitized_svg}
+
+
+@router.get("/generations/{generation_id}/revisions")
+async def list_generation_revisions(generation_id: str) -> list[dict[str, Any]]:
+    if await repo.get_generation(generation_id) is None:
+        raise NotFoundError("Generation not found")
+    return await repo.list_revisions(generation_id)
+
+
+@router.post("/generations/{generation_id}/revisions/{revision_id}/restore")
+async def restore_generation_revision(
+    generation_id: str, revision_id: str
+) -> dict[str, Any]:
+    generation = await repo.get_generation(generation_id)
+    if generation is None:
+        raise NotFoundError("Generation not found")
+    revision = await repo.get_revision(generation_id, revision_id)
+    if revision is None:
+        raise NotFoundError("Revision not found")
+    # Restoring never mutates history: it creates a new revision whose content
+    # matches the selected one.
+    restored = await repo.add_revision(
+        generation_id, f"restored-from:{revision_id}", revision["svg"]
+    )
+    await repo.update_generation(
+        generation_id, {"svg": revision["svg"], "certificate": None}
+    )
+    return {"revision": restored, "svg": revision["svg"]}
 
 
 @router.get("/generations")
@@ -366,23 +437,28 @@ async def resume_generation(
     if not candidate:
         raise ValidationError("No recoverable output is available")
     new_id_value = new_id("gen")
-    record = await repo.create_generation(
-        {
-            "id": new_id_value,
-            "project_id": previous["project_id"],
-            "image_id": previous["image_id"],
-            "provider_id": previous["provider_id"],
-            "status": "queued",
-            "mode": previous["mode"],
-            "settings": previous["settings"],
-            "raw_output": candidate,
-        }
-    )
-    # persist the seeded buffer before the worker starts
-    await repo.update_generation(
-        new_id_value, {"status": "queued", "raw_output": candidate}
-    )
-    start_job(new_id_value)
+    _reserve_slot()
+    try:
+        record = await repo.create_generation(
+            {
+                "id": new_id_value,
+                "project_id": previous["project_id"],
+                "image_id": previous["image_id"],
+                "provider_id": previous["provider_id"],
+                "status": "queued",
+                "mode": previous["mode"],
+                "settings": previous["settings"],
+                "raw_output": candidate,
+            }
+        )
+        # persist the seeded buffer before the worker starts
+        await repo.update_generation(
+            new_id_value, {"status": "queued", "raw_output": candidate}
+        )
+        start_job(new_id_value)
+    except BaseException:
+        release_slot()
+        raise
     return _generation_out(record)
 
 
@@ -489,6 +565,13 @@ async def export(payload: ExportRequest) -> dict[str, Any]:
                 mode=generation.get("mode"),
             )
     try:
-        return build_export(payload.svg, payload.format, payload.project, provenance=provenance)
+        return build_export(
+            payload.svg,
+            payload.format,
+            payload.project,
+            provenance=provenance,
+            dpi=payload.dpi,
+            units=payload.units,
+        )
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc

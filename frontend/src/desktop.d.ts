@@ -22,6 +22,8 @@ export interface DesktopSaveOptions {
 }
 
 export interface DesktopApi {
+  /** Per-launch backend credential, supplied only to the isolated renderer. */
+  token?: string;
   info: () => Promise<DesktopInfo>;
   openImage: () => Promise<DesktopImagePayload | null>;
   setTheme: (theme: 'dark' | 'light') => Promise<void>;

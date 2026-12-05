@@ -2,7 +2,11 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+const tokenArg = process.argv.find((arg) => arg.startsWith('--vector-token='));
+const token = tokenArg ? tokenArg.slice('--vector-token='.length) : undefined;
+
 contextBridge.exposeInMainWorld('desktopApi', {
+  token,
   info: () => ipcRenderer.invoke('desktop:info'),
   openImage: () => ipcRenderer.invoke('desktop:openImage'),
   setTheme: (theme) => ipcRenderer.invoke('desktop:setTheme', theme),

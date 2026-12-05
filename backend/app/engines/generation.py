@@ -226,6 +226,7 @@ async def run_generation(
     last_finish: str | None = None
     status = "incomplete"
     total_chars_seen = 0
+    limit_reason: str | None = None
     next_checkpoint = CHECKPOINT_CHARS
     last_usage: dict[str, Any] | None = None
     suffix: str | None = None
@@ -260,10 +261,15 @@ async def run_generation(
             original_image_path=Path(image_record["path"]),
         )
 
+        response_bytes = 0
+        deadline = started + settings.max_generation_seconds
         try:
             async for chunk in cancellable_chunks(provider.stream(request), cancel_event):
                 if cancel_event.is_set():
                     cancelled = True
+                    break
+                if time.monotonic() > deadline:
+                    limit_reason = "deadline"
                     break
                 if not chunk.delta:
                     if chunk.usage:
@@ -274,6 +280,10 @@ async def run_generation(
                 delta = chunk.delta
                 if not delta:
                     continue
+                response_bytes += len(delta.encode("utf-8"))
+                if response_bytes > settings.provider_max_response_bytes:
+                    limit_reason = "response-size"
+                    break
 
                 if take == 1 and not resuming:
                     raw += delta
@@ -349,7 +359,7 @@ async def run_generation(
             broker.finish()
             return
 
-        if cancelled:
+        if cancelled or limit_reason:
             break
 
         decision = decide_continuation(
@@ -374,6 +384,19 @@ async def run_generation(
             break
         suffix = decision.suffix_prompt
         last_finish = None
+
+    if limit_reason:
+        status = "incomplete"
+        await _emit(
+            broker,
+            "validation.warning",
+            {
+                "code": "generation-limit",
+                "reason": limit_reason,
+                "offset": len(raw),
+                "take": take,
+            },
+        )
 
     if cancelled:
         status = "cancelled"

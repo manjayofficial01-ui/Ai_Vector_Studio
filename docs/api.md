@@ -6,6 +6,8 @@ Base path: `/api/v1`. All bodies are JSON unless noted. Errors use:
 { "error": { "code": "validation_error", "message": "...", "details": {} } }
 ```
 
+All `/api/v1` routes require `Authorization: Bearer <token>` when `API_TOKEN` is configured. The packaged desktop app generates a per-launch token and passes it through the isolated preload bridge; SSE uses `?token=` because `EventSource` cannot set headers. Tokenless calls are accepted only from loopback. JSON bodies larger than `MAX_JSON_BODY_BYTES` (default 2 MiB) return 413, and concurrent generations are capped by `MAX_CONCURRENT_GENERATIONS` with a 429 + `Retry-After`.
+
 ## Public
 
 | Method | Path | Description |
@@ -52,6 +54,9 @@ Base path: `/api/v1`. All bodies are JSON unless noted. Errors use:
 | GET | `/api/v1/generations/:id/replay` | Recorded deltas and checkpoints |
 | POST | `/api/v1/generations/:id/cancel` | Request cancellation |
 | POST | `/api/v1/generations/:id/resume` | Seed a new job from last valid SVG/raw output |
+| PATCH | `/api/v1/generations/:id/svg` | Sanitise and save a manual edit as a new revision; body `{svg, label}` |
+| GET | `/api/v1/generations/:id/revisions` | List immutable revisions |
+| POST | `/api/v1/generations/:id/revisions/:revision/restore` | Restore a revision by creating a new one |
 
 SSE event frames look like:
 

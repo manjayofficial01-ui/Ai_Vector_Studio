@@ -52,5 +52,15 @@ class CancelledError(AppError):
     code = "cancelled"
 
 
+class RateLimitError(AppError):
+    status_code = 429
+    code = "rate_limited"
+
+
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
-    return JSONResponse(status_code=exc.status_code, content=exc.payload())
+    headers = {}
+    if isinstance(exc, RateLimitError):
+        headers["Retry-After"] = str(exc.details.get("retry_after", 2))
+    return JSONResponse(
+        status_code=exc.status_code, content=exc.payload(), headers=headers
+    )

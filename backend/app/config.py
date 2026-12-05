@@ -23,6 +23,21 @@ class Settings(BaseSettings):
     max_pixels: int = 100_000_000
     allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 
+    # API authentication. The desktop shell generates a per-launch token and
+    # passes it as API_TOKEN; hosted deployments must set their own token.
+    api_token: str | None = Field(default=None, repr=False)
+    trust_test_client: bool = True
+    # For the self-hosted compose stack, the backend is not published and nginx
+    # is the only client. Set TRUST_PROXY=true there; hosted installs should
+    # leave it false and require API_TOKEN.
+    trust_proxy: bool = False
+    max_json_body_bytes: int = 2 * 1024 * 1024
+    max_concurrent_generations: int = 2
+
+    # At-rest provider key encryption. A random per-install key is generated
+    # and stored with 0600 permissions when no explicit key is configured.
+    key_encryption_key: str | None = Field(default=None, repr=False)
+
     provider_timeout_seconds: float = 120.0
     provider_max_response_bytes: int = 32 * 1024 * 1024
     allow_local_providers: bool = False

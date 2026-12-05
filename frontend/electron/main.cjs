@@ -1,10 +1,11 @@
 /* Electron main process — owns the window, native menu and backend lifecycle. */
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const net = require('node:net');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 const APP_ID = 'com.manjayofficial01.ai-vector-studio';
@@ -16,6 +17,13 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 const DEV_URL = process.env.VECTOR_STUDIO_DEV_URL || 'http://127.0.0.1:5173';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BACKEND_LOG_LIMIT = 200;
+// A fresh credential each launch limits the value of a leaked token and gives
+// the backend a real boundary even though it only listens on loopback.
+// Development reuses a separately started backend, so only packaged launches
+// install the token boundary.
+const apiToken = app.isPackaged
+  ? process.env.VECTOR_STUDIO_API_TOKEN || crypto.randomBytes(32).toString('base64url')
+  : undefined;
 
 // The icon lives in frontend/assets. In packaged builds it is copied to
 // process.resourcesPath/assets by electron-builder's extraResources entry.
@@ -152,6 +160,7 @@ async function startBackend() {
     DATABASE_PATH: path.join(userData, 'data', 'vector-studio.db'),
     VECTOR_STUDIO_STATIC_DIR: staticDir,
     ALLOWED_ORIGINS: JSON.stringify([app.isPackaged ? backendUrl : DEV_URL]),
+    ...(apiToken ? { API_TOKEN: apiToken } : {}),
   };
 
   const args = [...backend.args, '--host', '127.0.0.1', '--port', String(port)];
@@ -383,19 +392,37 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      ...(apiToken ? { additionalArguments: [`--vector-token=${apiToken}`] } : {}),
     },
   });
 
   if (state.maximized) mainWindow.maximize();
-  // PDF export opens a print window; allow it but keep every other popup closed.
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'allow' }));
+  const target = app.isPackaged ? backendUrl : DEV_URL;
+  // No renderer-created BrowserWindows. External links are handed to the OS
+  // browser only when they are HTTPS; everything else is denied.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) void shell.openExternal(url).catch(() => undefined);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    if (parsed.origin !== new URL(target).origin) event.preventDefault();
+  });
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) =>
+    callback(false),
+  );
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.on('close', saveWindowState);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 
-  const target = app.isPackaged ? backendUrl : DEV_URL;
   mainWindow.loadURL(target).catch((error) => {
     dialog.showErrorBox('Ai_Vector_Studio', `Could not load ${target}: ${error.message}`);
   });

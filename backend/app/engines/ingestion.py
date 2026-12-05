@@ -10,6 +10,10 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from app.config import settings
 from app.core.errors import ValidationError
 
+# Pillow's implicit guard should agree with our documented cap instead of
+# warning/raising at its own unrelated threshold.
+Image.MAX_IMAGE_PIXELS = settings.max_pixels
+
 # (offset, signature, mime, canonical extension)
 SIGNATURES: list[tuple[int, bytes, str, str]] = [
     (0, b"\x89PNG\r\n\x1a\n", "image/png", "png"),
@@ -66,20 +70,35 @@ def ingest_image(data: bytes, filename: str) -> IngestedImage:
             raw.verify()
         with Image.open(io.BytesIO(data)) as raw:
             original_size = raw.size
-            oriented = ImageOps.exif_transpose(raw)
             image_format = (raw.format or extension).lower()
+            frames = getattr(raw, "n_frames", 1)
+            if frames > 1:
+                raise ValidationError(
+                    "Multi-frame images are not supported",
+                    {"frames": frames},
+                )
+            width, height = original_size
+            # EXIF rotation can swap the edges; derive that from the header
+            # before any pixel is decoded.
+            orientation = raw.getexif().get(274, 1)
+            if orientation in (5, 6, 7, 8):
+                width, height = height, width
+            # Header-first limit: a tiny compressed file can describe a huge
+            # raster, so reject before exif_transpose()/load() allocates it.
+            if width <= 0 or height <= 0:
+                raise ValidationError("Image has invalid dimensions")
+            if width * height > settings.max_pixels:
+                raise ValidationError(
+                    "Decoded image exceeds the pixel limit (possible decompression bomb)",
+                    {"pixels": width * height, "limit": settings.max_pixels},
+                )
+            oriented = ImageOps.exif_transpose(raw)
             oriented.load()
             width, height = oriented.size
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except ValidationError:
+        raise
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError) as exc:
         raise ValidationError("Image is corrupt or cannot be decoded", {"detail": str(exc)[:200]}) from exc
-
-    if width <= 0 or height <= 0:
-        raise ValidationError("Image has invalid dimensions")
-    if width * height > settings.max_pixels:
-        raise ValidationError(
-            "Decoded image exceeds the pixel limit (possible decompression bomb)",
-            {"pixels": width * height, "limit": settings.max_pixels},
-        )
 
     return IngestedImage(
         data=data,

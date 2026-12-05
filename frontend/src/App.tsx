@@ -327,6 +327,19 @@ export default function App() {
         event.preventDefault();
         setSettingsOpen(true);
       }
+      const target = event.target as HTMLElement | null;
+      const inTextEditor = Boolean(
+        target?.closest('input, textarea, [contenteditable="true"], .cm-editor'),
+      );
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'z' &&
+        !inTextEditor
+      ) {
+        event.preventDefault();
+        if (event.shiftKey) useStudio.getState().redo();
+        else useStudio.getState().undo();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

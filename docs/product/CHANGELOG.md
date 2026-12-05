@@ -1,5 +1,27 @@
 # Changelog — cycle 2 (artifact contract)
 
+## 2026-12-05 — security hardening, edit durability and production export
+
+**Fixed**
+
+- Sanitiser reference-chain walk is iterative with a 64-hop cap, so deep `<use>` chains no longer raise `RecursionError`/HTTP 500 (review S1).
+- Image ingestion checks dimensions, frame count and EXIF-swapped edges from the header before decode, catching decompression bombs without a 400 MB allocation (S2).
+- API token middleware, per-launch desktop token, SSE token query, JSON body cap, source-header cleanup and loopback-only compose publication (S3, S12, S10).
+- Provider keys are Fernet-encrypted at rest with a 0600 data key and legacy rows are migrated on startup (S5).
+- Documented generation deadline and response-byte limits are now enforced in the take loop; path-command limit is cumulative and rejects instead of stripping (S4).
+- Electron denies renderer popups, validates navigation origin and refuses permission requests (S7).
+- Job registries are retired to a small LRU and concurrent generations are capped with 429 + `Retry-After` (S8/S9).
+- Duplicate-id remapping and compact-export whitespace preservation (S13/S14); clarified the escaped-`url()` regex (S15).
+
+**Added**
+
+- Undo/redo for structural SVG edits (100 snapshots, 300 ms coalescing, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z), debounced autosave and server-side revision list/restore routes.
+- Server-side vector exports: SVGZ, true vector PDF, EPS and DXF with millimetre/device scaling and one DXF layer per colour.
+
+**Deferred**
+
+- IP-pinned SSRF guard (S6), batched streamed event writes (S11), batch/CLI/scoped API keys, offline model runtime, spot colours/preflight, centreline and quality benchmark.
+
 ## 2026-12-04 — v0.3.2: layer controls, vectorization parity, and geometry/palette assurance
 
 **Fixed**

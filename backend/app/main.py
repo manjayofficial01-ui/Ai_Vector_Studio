@@ -15,6 +15,8 @@ from app import __version__
 from app.api.v1 import router
 from app.config import settings
 from app.core.errors import AppError, app_error_handler
+from app.core.security import SecurityMiddleware
+from app.core.secrets import migrate_plaintext_keys
 from app.db.database import init_db
 from app.engines.providers.bootstrap import bootstrap_builtin_providers, bootstrap_xkiro_providers
 
@@ -22,6 +24,7 @@ from app.engines.providers.bootstrap import bootstrap_builtin_providers, bootstr
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await init_db()
+    await migrate_plaintext_keys()
     try:
         await bootstrap_builtin_providers()
     except Exception as exc:
@@ -40,6 +43,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS is registered last so it remains the outermost middleware and can add
+# headers to early 401/403/413 responses produced by the security layer.
+app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
@@ -47,7 +53,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Last-Event-ID", "Authorization"],
 )
-
 app.add_exception_handler(AppError, app_error_handler)
 app.include_router(router)
 

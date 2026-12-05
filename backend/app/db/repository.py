@@ -9,6 +9,7 @@ from typing import Any
 from app.config import mask_secret
 from app.core.events import utc_now
 from app.core.ids import new_id
+from app.core.secrets import decrypt_secret, encrypt_secret
 from app.db.database import connection
 from app.models.schemas import Capabilities, ProviderOut
 
@@ -25,7 +26,9 @@ def _json(value: str | None, default: Any) -> Any:
 
 def _provider_out(row: Any) -> ProviderOut:
     api_key_env = row["api_key_env"] if "api_key_env" in row.keys() else None
-    secret = row["api_key"] or (os.getenv(str(api_key_env)) if api_key_env else None)
+    secret = decrypt_secret(row["api_key"]) or (
+        os.getenv(str(api_key_env)) if api_key_env else None
+    )
     return ProviderOut(
         id=row["id"],
         name=row["name"],
@@ -58,6 +61,7 @@ async def get_provider(provider_id: str) -> dict[str, Any] | None:
     if row is None:
         return None
     result = dict(row)
+    result["api_key"] = decrypt_secret(row["api_key"])
     result["capabilities"] = _json(row["capabilities"], {})
     result["extra"] = _json(row["extra"], {})
     return result
@@ -78,7 +82,7 @@ async def create_provider(data: dict[str, Any]) -> ProviderOut:
                 data["type"],
                 data.get("base_url"),
                 data.get("model_id", ""),
-                data.get("api_key"),
+                encrypt_secret(data.get("api_key")),
                 data.get("api_key_env"),
                 data.get("timeout_seconds"),
                 data.get("system_prompt"),
@@ -110,7 +114,7 @@ async def update_provider(provider_id: str, changes: dict[str, Any]) -> Provider
                 merged["type"],
                 merged.get("base_url"),
                 merged.get("model_id", ""),
-                merged.get("api_key"),
+                encrypt_secret(merged.get("api_key")),
                 merged.get("api_key_env"),
                 merged.get("timeout_seconds"),
                 merged.get("system_prompt"),
@@ -375,6 +379,16 @@ async def list_revisions(generation_id: str) -> list[dict[str, Any]]:
             (generation_id,),
         ) as cur:
             return [dict(r) for r in await cur.fetchall()]
+
+
+async def get_revision(generation_id: str, revision_id: str) -> dict[str, Any] | None:
+    async with connection() as db:
+        async with db.execute(
+            "SELECT * FROM revisions WHERE generation_id=? AND id=?",
+            (generation_id, revision_id),
+        ) as cur:
+            row = await cur.fetchone()
+    return dict(row) if row is not None else None
 
 
 async def add_checkpoint(

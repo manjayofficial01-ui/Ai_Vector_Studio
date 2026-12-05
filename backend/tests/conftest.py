@@ -29,7 +29,7 @@ async def client() -> httpx.AsyncClient:
         yield instance
 
     # Drain background generation work while the test event loop is alive.
-    from app.core.jobs import BROKERS, CANCELS, TASKS
+    from app.core.jobs import BROKERS, CANCELS, RECENT_BROKERS, TASKS, reset_slots
 
     for task in list(TASKS.values()):
         if not task.done():
@@ -41,6 +41,8 @@ async def client() -> httpx.AsyncClient:
     TASKS.clear()
     BROKERS.clear()
     CANCELS.clear()
+    RECENT_BROKERS.clear()
+    reset_slots()
 
 
 def png_bytes(width: int = 64, height: int = 32, alpha: bool = False) -> bytes:

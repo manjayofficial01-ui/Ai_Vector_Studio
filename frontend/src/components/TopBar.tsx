@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Button, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
-import { copyText, downloadText, exportPdf, exportRaster } from '../engines/export';
+import { copyText, downloadExportResult, downloadText, exportRaster } from '../engines/export';
 import { api } from '../api/client';
 import { COLOR } from '../styles/colorTokens';
 
@@ -67,7 +67,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         notify('success', 'SVG source copied');
         return;
       }
-      if (kind === 'svg' || kind === 'svg-browser' || kind === 'svg-editor' || kind === 'svg-compact' || kind === 'raw' || kind === 'project') {
+      if (kind === 'svg' || kind === 'svg-browser' || kind === 'svg-editor' || kind === 'svg-compact' || kind === 'svgz' || kind === 'pdf' || kind === 'eps' || kind === 'dxf' || kind === 'raw' || kind === 'project') {
         const result = await api.exportFile(
           document,
           kind,
@@ -78,7 +78,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           },
           generation?.id,
         );
-        downloadText(result.content, result.filename, result.mime);
+        downloadExportResult(result);
         notify('success', `${kind} exported`);
         return;
       }
@@ -97,10 +97,6 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         });
         notify('success', 'JPEG exported at 2048px');
         return;
-      }
-      if (kind === 'pdf') {
-        exportPdf(document, project?.title ?? 'Ai_Vector_Studio');
-        notify('info', 'Print dialog opened — choose Save as PDF');
       }
     } catch (error) {
       notify('error', (error as Error).message);
@@ -178,9 +174,12 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
                 ['svg-browser', 'SVG — browser optimized'],
                 ['svg-editor', 'SVG — design editor'],
                 ['svg-compact', 'SVG — compact'],
+                ['svgz', 'SVGZ — compressed'],
+                ['dxf', 'DXF — CAD / laser (mm)'],
+                ['eps', 'EPS — PostScript vector'],
+                ['pdf', 'PDF — true vector'],
                 ['png', 'PNG — 2048px'],
                 ['jpeg', 'JPEG — 2048px'],
-                ['pdf', 'PDF — via print (vector)'],
                 ['raw', 'Raw generation text'],
                 ['project', 'Project JSON'],
               ].map(([kind, label], index) => (

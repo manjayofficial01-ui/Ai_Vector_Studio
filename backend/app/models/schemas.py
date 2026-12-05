@@ -358,10 +358,20 @@ class CompareResult(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class SaveSvgRequest(BaseModel):
+    svg: str = Field(max_length=8 * 1024 * 1024)
+    label: str = Field(default="manual-edit", max_length=80)
+
+
 class ExportRequest(BaseModel):
     svg: str
-    format: Literal["svg", "svg-browser", "svg-editor", "svg-compact", "raw", "project"]
+    format: Literal[
+        "svg", "svg-browser", "svg-editor", "svg-compact", "svgz",
+        "pdf", "eps", "dxf", "raw", "project",
+    ]
     project: dict[str, Any] | None = None
+    dpi: int = Field(default=96, ge=24, le=1200)
+    units: Literal["mm", "in"] = "mm"
     # When given, the server attaches provenance and a fresh certificate
     # measured on the exported bytes. The record is read server-side so the
     # client cannot assert a provider or model it did not use.

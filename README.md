@@ -28,7 +28,7 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 - **Artifact contract** — deterministic colour-count enforcement, measured certificate (colours, nodes, paths, gradients, true-vector status, palette ΔE), accessible SVG semantics, optimiser and server-authored export provenance.
 - **Parametric head (S1)** — a deterministic, side-effect-free head rig renders certified SVG from pose and stylisation controls; no provider call, generation row or demographic inference is involved. See [docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md](docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md).
 - **Compare and replay** — side-by-side, slider, overlay and difference views; replay of the actual streamed generation with WebM export where supported.
-- **Export profiles** — SVG, compact SVG, browser SVG, PNG, JPEG, PDF via print, raw model text and project JSON.
+- **Export profiles** — SVG, compact SVG, browser SVG, SVGZ, true vector PDF, EPS, DXF (CAD/laser), PNG, JPEG, raw model text and project JSON. Server-side formats keep vector geometry and re-run the security boundary.
 - **Desktop app** — Electron shell with sandboxed preload, native file dialogs, persistent window state, offline font bundle and bundled FastAPI backend.
 - **Local persistence** — SQLite projects, images, generations, events, revisions and checkpoints. API keys stay server-side.
 - **Accessible UI** — keyboard focus management, tab semantics, visible focus rings, measured WCAG AA contrast, light/dark themes and reduced-motion support.
@@ -138,6 +138,8 @@ API key:    stored server-side; use EMPTY for local servers that require a place
 
 For localhost or private-network inference, set `ALLOW_LOCAL_PROVIDERS=true` in `backend/.env`. See [docs/custom-models.md](docs/custom-models.md) for OpenAI-compatible setup, native image-to-SVG adapters, and optional server-side `api_key_env` bootstrapping (including the xKiro example).
 
+Provider keys entered in Settings are encrypted at rest with Fernet; the data key is generated with 0600 permissions next to the database unless `KEY_ENCRYPTION_KEY` is set. The packaged desktop app generates a per-launch API token and passes it to the renderer through the isolated preload bridge. Hosted deployments must set `API_TOKEN` and inject it into the web client; tokenless requests are accepted only from loopback. Edit history is capped at 100 snapshots, undo/redo is available with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, and edits autosave as immutable revisions.
+
 ## Build the desktop installer
 
 ```bash
@@ -160,14 +162,14 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 ## Tech stack
 
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Zustand, CodeMirror 6, Lucide icons.
-- **Backend:** FastAPI, Pydantic, aiosqlite, Pillow, NumPy, defusedxml, httpx, Uvicorn.
+- **Backend:** FastAPI, Pydantic, aiosqlite, Pillow, NumPy, defusedxml, httpx, Uvicorn, cryptography, ezdxf, reportlab and svglib.
 - **Desktop:** Electron 33 with context isolation, sandboxed preload and native IPC.
 - **Testing:** Vitest + Testing Library; pytest.
 
 ## Verification status
 
-- Backend: **113 tests passing**.
-- Frontend: **37 tests passing**, typecheck/lint clean, production build clean.
+- Backend: **137 tests passing** (run from `backend/`, not the repo root).
+- Frontend: **55 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
 - Windows NSIS installer 0.3.1 built; the bundled backend answers `/health` with version 0.3.1, serves `/api/v1/providers` and the packaged frontend; installer metadata, checksum and signature status verified.
 - Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.

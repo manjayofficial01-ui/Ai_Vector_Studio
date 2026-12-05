@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -73,6 +74,9 @@ NUMERIC_ATTRS = frozenset(
     }
 )
 
+# `\\url(` here deliberately matches an *escaped* url() token (the obfuscation
+# form). Ordinary url() is validated by the dedicated loops below, which allow
+# internal `#id` references and reject every external target.
 UNSAFE_URL = re.compile(
     r"(javascript\s*:|data\s*:|vbscript\s*:|@import|expression\s*\(|behavior\s*:|\\url\s*\()",
     re.IGNORECASE,
@@ -180,8 +184,10 @@ def _validate_attribute(name: str, value: str, stats: dict[str, Any]) -> bool:
     if local == "d":
         count = len(PATH_COMMAND.findall(value))
         stats["path_commands"] += count
-        if count > settings.max_path_commands:
-            return False
+        # The cap is document-wide. A document with many small paths must not
+        # slip through because each individual path stays under the limit.
+        if stats["path_commands"] > settings.max_path_commands:
+            raise ValueError("path command limit exceeded")
         valid_commands = set("MmLlHhVvCcSsQqTtAaZz")
         for token in re.findall(r"[A-Za-z]+", value):
             if token not in valid_commands and token not in {"e", "E"}:
@@ -233,20 +239,67 @@ def canonicalize_ids(root: ET.Element) -> None:
         used.add(candidate)
 
 
-def _check_reference_cycles(elements: dict[str, ET.Element]) -> list[str]:
-    problems: list[str] = []
+MAX_REFERENCE_DEPTH = 64
 
-    def walk(element_id: str, stack: frozenset[str]) -> None:
-        element = elements.get(element_id)
-        if element is None or element_id in stack:
-            if element is not None:
-                problems.append(element_id)
-            return
-        for ref in _reference_ids(element):
-            walk(ref, stack | {element_id})
 
-    for element_id in elements:
-        walk(element_id, frozenset())
+def _check_reference_cycles(
+    elements: dict[str, ET.Element],
+) -> list[tuple[str, str]]:
+    """Find reference cycles and over-deep chains without Python recursion.
+
+    Returns ``(code, element_id)`` pairs. Both walks are O(V + E): the DFS is
+    colour-based (grey = on the current stack), and the BFS uses the shortest
+    distance from a root so a long chain is reported once rather than once per
+    possible prefix.
+    """
+    problems: list[tuple[str, str]] = []
+    graph = {
+        element_id: sorted(ref for ref in _reference_ids(element) if ref in elements)
+        for element_id, element in elements.items()
+    }
+
+    white, grey, black = 0, 1, 2
+    colour: dict[str, int] = {}
+    for start in sorted(graph):
+        if colour.get(start, white) != white:
+            continue
+        colour[start] = grey
+        stack: list[tuple[str, Any]] = [(start, iter(graph[start]))]
+        while stack:
+            node, children = stack[-1]
+            child = next(children, None)
+            if child is None:
+                colour[node] = black
+                stack.pop()
+                continue
+            state = colour.get(child, white)
+            if state == grey:
+                problems.append(("reference-cycle", child))
+            elif state == white:
+                colour[child] = grey
+                stack.append((child, iter(graph[child])))
+
+    indegree: dict[str, int] = {node: 0 for node in graph}
+    for children in graph.values():
+        for child in children:
+            indegree[child] += 1
+    roots = [node for node, degree in indegree.items() if degree == 0] or list(graph)
+    queue: deque[tuple[str, int]] = deque((node, 0) for node in roots)
+    visited: set[str] = set()
+    reported_depth: set[str] = set()
+    while queue:
+        node, depth = queue.popleft()
+        if node in visited:
+            continue
+        visited.add(node)
+        if depth > MAX_REFERENCE_DEPTH:
+            if node not in reported_depth:
+                problems.append(("reference-depth", node))
+                reported_depth.add(node)
+            continue
+        for child in graph[node]:
+            if child not in visited:
+                queue.append((child, depth + 1))
     return problems
 
 
@@ -359,11 +412,13 @@ def sanitize_svg(text: str) -> SanitizationResult:
             stats,
         )
 
-    # Unique identifiers and resolvable references.
+    # Unique identifiers and resolvable references. Duplicates are renamed in
+    # document order and references are resolved to the nearest preceding
+    # occurrence, so three identical ids do not collapse onto the last one.
     seen_ids: set[str] = set()
     id_map: dict[str, ET.Element] = {}
-    renames: dict[str, str] = {}
-    for element in root.iter():
+    renamed: dict[str, list[tuple[int, str]]] = {}
+    for position, element in enumerate(root.iter()):
         raw_id = element.get("id")
         if not raw_id:
             continue
@@ -373,7 +428,7 @@ def sanitize_svg(text: str) -> SanitizationResult:
             candidate = f"{raw_id}-{suffix}"
             suffix += 1
         if candidate != raw_id:
-            renames[raw_id] = candidate
+            renamed.setdefault(raw_id, []).append((position, candidate))
             element.set("id", candidate)
             issues.append(
                 SanitizationIssue("warning", "duplicate-id", f"Renamed duplicate id {raw_id} to {candidate}")
@@ -381,14 +436,25 @@ def sanitize_svg(text: str) -> SanitizationResult:
         seen_ids.add(candidate)
         id_map[candidate] = element
 
-    for old, new in renames.items():
-        for element in root.iter():
+    if renamed:
+        for position, element in enumerate(root.iter()):
             for name, value in list(element.attrib.items()):
-                if f"#{old}" in value:
-                    element.set(name, value.replace(f"#{old}", f"#{new}"))
-            style = element.get("style")
-            if style and f"#{old}" in style:
-                element.set("style", style.replace(f"#{old}", f"#{new}"))
+                updated = value
+                for raw_id, events in renamed.items():
+                    target = raw_id
+                    for event_position, candidate in events:
+                        if event_position <= position:
+                            target = candidate
+                        else:
+                            break
+                    if target != raw_id:
+                        updated = re.sub(
+                            rf"#{re.escape(raw_id)}(?![\w.-])",
+                            lambda _match, value=target: f"#{value}",
+                            updated,
+                        )
+                if updated != value:
+                    element.set(name, updated)
 
     refs = _reference_ids(root)
     for ref in sorted(refs - seen_ids):
@@ -396,11 +462,13 @@ def sanitize_svg(text: str) -> SanitizationResult:
             SanitizationIssue("warning", "broken-reference", f"Internal reference #{ref} does not resolve")
         )
 
-    cycles = _check_reference_cycles(id_map)
-    for ref in cycles:
-        issues.append(
-            SanitizationIssue("warning", "reference-cycle", f"Cyclic internal reference through #{ref}")
+    for code, ref in _check_reference_cycles(id_map):
+        message = (
+            f"Cyclic internal reference through #{ref}"
+            if code == "reference-cycle"
+            else f"Reference chain through #{ref} exceeds {MAX_REFERENCE_DEPTH} hops"
         )
+        issues.append(SanitizationIssue("warning", code, message))
 
     view_box = root.get("viewBox")
     if not view_box:

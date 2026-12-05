@@ -108,3 +108,21 @@ A fresh reviewer inspected `c709d0a..HEAD` without the builder's summary and rep
 **Known limitation:** the browser's XML serializer writes `/>` where the server writes ` />`. Certificate counts and element identity are unchanged, but the recorded `size_bytes` describes the API bytes, not the re-serialised preview bytes. The test compares on a normalised form; aligning both serializers is a separate hardening item. Visual appearance is inferred from projected landmark coordinates — no SVG rasteriser was available in this environment, so a rendered-image check is NOT RUN.
 
 **Not run:** real-provider work, UI performance p95, screen-reader checks, and the remaining APP-027/028 gates.
+
+## 2026-12-05 hardening cycle
+
+| Command | Result |
+|---|---|
+| `cd backend && PYTHONPATH=. .venv/Scripts/python.exe -m pytest tests` | 137 passed (baseline 124; 13 new regressions) |
+| `npm --prefix frontend test -- --run` | 11 files, 55 passed (baseline 9 files, 51 passed) |
+| `npm --prefix frontend run lint` | clean |
+| `npm --prefix frontend run build` | clean, `dist/assets/index-BzzrHWtu.js` emitted |
+| Export smoke (`build_export`) | SVGZ gzip header, PDF `%PDF-`, EPS `%!PS-Adobe`, DXF `SECTION` present |
+| Deep-chain regression | 1,100-hop `<use>` chain returns `reference-depth` warning, no exception |
+| Auth regression | `/api/v1/providers` 401 without token, 200 with bearer; SSE query token reaches 404 route |
+
+Not executed in this cycle: packaged installer, Electron runtime, nginx container, live provider calls, clean-machine install, code signing.
+
+### Cold diff review follow-ups
+
+An independent read-only pass over the uncommitted diff found and fixed: (1) TypeScript type annotation in `main.cjs` (P0, Electron would not load); (2) limit flags not breaking the outer take loop; (3) CORS ordering and security headers on early errors; (4) unsafe `re.sub` replacement string from a duplicate id; (5) DXF parser `IndexError` on truncated paths; (6) slot leak on cancellation; (7) stale certificate after manual edit; (8) CodeMirror edits bypassing history/autosave; (9) compose proxy trust so nginx can reach the backend without a token. Re-verified after fixes: 137 backend passed, 55 frontend passed, typecheck/build clean, `node --check` clean for both Electron scripts.

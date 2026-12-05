@@ -8,8 +8,12 @@ services:
     environment:
       DATA_DIR: /data
       DATABASE_PATH: /data/vector-studio.db
+      # The backend is only reachable from nginx on the internal network.
+      TRUST_PROXY: "true"
+    # Do not expose the unauthenticated API on every host interface. The
+    # frontend container reaches the backend over the internal Docker network.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - vector-data:/data
     restart: unless-stopped
