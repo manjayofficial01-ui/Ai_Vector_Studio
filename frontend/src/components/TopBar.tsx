@@ -11,9 +11,8 @@ import {
 } from 'lucide-react';
 import { Button, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
-import { copyText, downloadText } from '../engines/export';
+import { copyText } from '../engines/export';
 import { saveExport } from '../engines/saveAs';
-import { api } from '../api/client';
 
 interface Props {
   onNewProject: () => void;
@@ -104,12 +103,20 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
 
   const quickDownload = async () => {
     if (!document) return;
+    setExporting(true);
     try {
-      const result = await api.exportFile(document, 'svg', undefined, generation?.id);
-      downloadText(result.content, `${baseName}.svg`, result.mime);
-      notify('success', 'SVG downloaded');
+      // The quick button must offer the same "Save as type" list as the menu.
+      const outcome = await saveExport(document, 'svg', baseName, {
+        project: { id: project?.id, title: project?.title, imageId: image?.id },
+        generationId: generation?.id,
+      });
+      if (!outcome.canceled) notify('success', `${nameOf(outcome.format)} saved as ${outcome.filename}`);
     } catch (error) {
       notify('error', (error as Error).message);
+    } finally {
+      setExporting(false);
+      setExportProgress(null);
+      focusTriggerLater();
     }
   };
 

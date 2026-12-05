@@ -10,7 +10,8 @@ vi.mock('../api/client', () => ({
   api: { exportFile: (...args: unknown[]) => exportFile(...args) },
 }));
 
-const saveBinary = vi.fn(async (..._args: unknown[]) => undefined);
+// The real desktop saveBinary resolves the written path (or null on cancel).
+const saveBinary = vi.fn(async (..._args: unknown[]) => 'C:/art/sunrise-logo.svg');
 
 // jsdom 25 ships Blob without arrayBuffer(); browsers have it. Shim via FileReader
 // so the desktop-save chain in download() runs under test.
@@ -36,7 +37,9 @@ function openMenu(): HTMLElement {
 
 beforeEach(() => {
   exportFile.mockReset();
-  saveBinary.mockReset();
+  // mockClear keeps the default saveBinary implementation (a written path);
+  // mockReset would strip it and make every save look canceled.
+  saveBinary.mockClear();
   (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary };
   useStudio.setState({
     finalSvg: SVG,
@@ -98,13 +101,14 @@ describe('export menu contract', () => {
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'SVG — original' }));
     await waitFor(() => expect(saveBinary).toHaveBeenCalled());
-    expect(saveBinary.mock.calls[0][0]).toEqual({
-      defaultName: 'sunrise-logo.svg',
-      filters: [
-        { name: 'SVG file (*.svg)', extensions: ['svg'] },
-        { name: 'All files', extensions: ['*'] },
-      ],
-    });
+    const options = saveBinary.mock.calls[0][0] as unknown as {
+      defaultName: string;
+      filters: Array<{ name: string; extensions: string[] }>;
+    };
+    expect(options.defaultName).toBe('sunrise-logo.svg');
+    // Even the legacy saveBinary path carries the full format list.
+    expect(options.filters).toHaveLength(16);
+    expect(options.filters[0].extensions).toEqual(['svg']);
     // Toast text lives in App.tsx; the TopBar-only render still records it in the store.
     await waitFor(() =>
       expect(
@@ -139,8 +143,8 @@ describe('export menu contract', () => {
   });
 
   it('uses the native save dialog with every format and honors the chosen type', async () => {
-    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:\\art\\poster.pdf' }));
-    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:\\art\\poster.pdf');
+    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:/art/poster.pdf' }));
+    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:/art/poster.pdf');
     (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary, chooseSavePath, writeBinary };
     exportFile.mockResolvedValue({ content: 'JVBERi0=', mime: 'application/pdf', filename: 'vector-studio.pdf', encoding: 'base64' });
     renderTopBar();
@@ -154,19 +158,19 @@ describe('export menu contract', () => {
     expect(filters[filters.length - 1].name).toBe('All files');
     // Changing "Save as type" to PDF re-encodes as PDF.
     expect(exportFile.mock.calls[0][1]).toBe('pdf');
-    expect(writeBinary.mock.calls[0][0]).toBe('C:\\art\\poster.pdf');
+    expect(writeBinary.mock.calls[0][0]).toBe('C:/art/poster.pdf');
   });
 
   it('never saves an extension-less file when the dialog path has no extension', async () => {
-    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:\\art\\poster' }));
-    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:\\art\\poster.svg');
+    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:/art/poster' }));
+    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:/art/poster.svg');
     (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary, chooseSavePath, writeBinary };
     exportFile.mockResolvedValue({ content: '<svg/>', mime: 'image/svg+xml', filename: 'vector-studio.svg' });
     renderTopBar();
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'SVG — original' }));
     await waitFor(() => expect(writeBinary).toHaveBeenCalled());
-    expect(writeBinary.mock.calls[0][0]).toBe('C:\\art\\poster.svg');
+    expect(writeBinary.mock.calls[0][0]).toBe('C:/art/poster.svg');
   });
 
   it('stays quiet when the dialog is canceled', async () => {
@@ -181,5 +185,34 @@ describe('export menu contract', () => {
     expect(writeBinary).not.toHaveBeenCalled();
     expect(exportFile).not.toHaveBeenCalled();
     expect(useStudio.getState().notifications.some((n) => n.message.includes('saved'))).toBe(false);
+  });
+
+  it('offers every format from the quick Download SVG button too (regression)', async () => {
+    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:/art/logo.svg' }));
+    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:/art/logo.svg');
+    (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary, chooseSavePath, writeBinary };
+    exportFile.mockResolvedValue({ content: '<svg/>', mime: 'image/svg+xml', filename: 'vector-studio.svg' });
+    renderTopBar();
+    fireEvent.click(screen.getByRole('button', { name: 'Download SVG' }));
+    await waitFor(() => expect(chooseSavePath).toHaveBeenCalled());
+    const filters = (chooseSavePath.mock.calls[0][0] as unknown as { filters: Array<{ name: string }> }).filters;
+    expect(filters).toHaveLength(16);
+    const names = filters.map((filter) => filter.name);
+    for (const wanted of ['EPS', 'TIFF', 'PSD', 'PDF', 'PNG', 'SVGZ']) {
+      expect(names.some((name) => name.includes(wanted))).toBe(true);
+    }
+    await waitFor(() => expect(writeBinary).toHaveBeenCalled());
+  });
+
+  it('still lists every format on a shell without the dialog-first IPC', async () => {
+    // Legacy desktopApi: only saveBinary exists.
+    (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary };
+    exportFile.mockResolvedValue({ content: '<svg/>', mime: 'image/svg+xml', filename: 'vector-studio.svg' });
+    renderTopBar();
+    fireEvent.click(screen.getByRole('button', { name: 'Download SVG' }));
+    await waitFor(() => expect(saveBinary).toHaveBeenCalled());
+    const options = saveBinary.mock.calls[0][0] as unknown as { defaultName: string; filters: Array<{ name: string }> };
+    expect(options.defaultName).toBe('sunrise-logo.svg');
+    expect(options.filters).toHaveLength(16);
   });
 });

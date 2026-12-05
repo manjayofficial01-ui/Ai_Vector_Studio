@@ -240,11 +240,26 @@ export async function saveExport(
     };
   }
   const artifact = await buildArtifact(svg, requested, options);
-  download(new Blob([artifact.bytes as BlobPart], { type: artifact.mime }), `${baseName}.${artifact.extension}`);
+  const blob = new Blob([artifact.bytes as BlobPart], { type: artifact.mime });
+  const filename = `${baseName}.${artifact.extension}`;
+  if (desktop?.saveBinary) {
+    // Older shell without the dialog-first IPC: still show every format.
+    const saved = await desktop.saveBinary(
+      { defaultName: filename, filters: dialogFilters(requested) },
+      artifact.bytes,
+    );
+    return {
+      canceled: !saved,
+      format: requested,
+      filename: saved ? (saved.split(/[\\/]/).pop() ?? filename) : '',
+      note: artifact.note,
+    };
+  }
+  download(blob, filename);
   return {
     canceled: false,
     format: requested,
-    filename: `${baseName}.${artifact.extension}`,
+    filename,
     note: artifact.note,
   };
 }

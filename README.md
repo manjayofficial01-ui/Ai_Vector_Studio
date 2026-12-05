@@ -3,7 +3,7 @@
 Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.3.7-blue)
+![Version](https://img.shields.io/badge/version-0.3.8-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
@@ -43,16 +43,16 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.3.7.exe` (154.4 MB) from the [v0.3.7 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.7).
+1. Download `Ai_Vector_Studio.Setup.0.3.8.exe` (147.6 MB) from the [v0.3.8 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.8).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
 The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
 
-SHA-256 for the 0.3.7 installer:
+SHA-256 for the 0.3.8 installer:
 
 ```text
-83a8a6736f4d42dd291915849c9af41fce66d67305b73b57695b4992bbcfbeb9
+a6b2403b326b3ecb1fefc4fec6f6219ff3f254795e626324700cd64263e8a1cc
 ```
 
 ### Run from source
@@ -193,7 +193,7 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 - Backend: **159 tests passing** (run from `backend/`, not the repo root).
 - Frontend: **57 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
-- Windows NSIS installer 0.3.7 built (`Ai_Vector_Studio Setup 0.3.7.exe`, 161,881,155 bytes, unsigned); the bundled backend answers `/health` with version 0.3.7 and `/api/v1/export` answers 200. The native save dialog now lists every format in "Save as type" (SVG, SVGZ, PDF, EPS, DXF, ASE, PNG, JPEG, WebP, TIFF, BMP, PSD, ICO, TXT, JSON) and re-encodes when the type changes; saved files always carry their extension. The original raster preview loads through an authorized fetch (the desktop token boundary rejects header-less requests; reproduced 401/200 before the fix). Backend 159 tests and frontend 85 tests pass.
+- Windows NSIS installer 0.3.8 built (`Ai_Vector_Studio Setup 0.3.8.exe`, 154,742,230 bytes, unsigned); the bundled backend answers `/health` with version 0.3.8 and `/api/v1/export` answers 200. Every save entry point (quick Download SVG button and the Export menu) opens the native dialog with the full format list (SVG, SVGZ, PDF, EPS, DXF, ASE, PNG, JPEG, WebP, TIFF, BMP, PSD, ICO, TXT, JSON) and re-encodes when the type changes. Frontend bundle cleaned: stable asset names prevent stale chunks from accumulating (23 MB of dead bundles removed from the installer). Frontend 89 tests pass.
 - Real local-runtime generation (live Ollama/LM Studio), clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
 
 ## Author / Publisher

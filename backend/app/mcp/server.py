@@ -23,7 +23,7 @@ from typing import Any, Callable, TextIO
 import httpx
 
 SERVER_NAME = "ai-vector-studio"
-SERVER_VERSION = "0.3.7"
+SERVER_VERSION = "0.3.8"
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
