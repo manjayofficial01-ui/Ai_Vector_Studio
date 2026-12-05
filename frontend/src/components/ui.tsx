@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -21,9 +22,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: ReactNode;
 }
 
-export function Button({ variant = 'secondary', size = 'sm', icon, className = '', children, ...rest }: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = 'secondary', size = 'sm', icon, className = '', children, ...rest },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type="button"
       className={`inline-flex items-center justify-center whitespace-nowrap transition-colors duration-fast active:translate-y-px active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...rest}
@@ -32,7 +37,7 @@ export function Button({ variant = 'secondary', size = 'sm', icon, className = '
       {children}
     </button>
   );
-}
+});
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;

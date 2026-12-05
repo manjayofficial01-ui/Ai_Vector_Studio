@@ -36,7 +36,9 @@
   --surface: var(--neutral-800);
   --surface-hover: var(--neutral-700);
   --border-subtle: var(--neutral-800);
-  --border-control: var(--neutral-600);
+  /* neutral-500, not 600: control boundaries clear SC 1.4.11's 3:1 against
+     surface (3.21:1 measured from these tokens). */
+  --border-control: var(--neutral-500);
   --border: var(--border-subtle);
   --ink: var(--neutral-50);
   --muted: var(--neutral-400);

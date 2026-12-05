@@ -40,20 +40,24 @@ export function downloadText(content: string, filename: string, mime: string): v
   download(new Blob([content], { type: mime }), filename);
 }
 
-export function downloadExportResult(result: {
-  content: string;
-  mime: string;
-  filename: string;
-  encoding?: 'base64';
-}): void {
+export function downloadExportResult(
+  result: {
+    content: string;
+    mime: string;
+    filename: string;
+    encoding?: 'base64';
+  },
+  filenameOverride?: string,
+): void {
+  const filename = filenameOverride ?? result.filename;
   if (result.encoding !== 'base64') {
-    downloadText(result.content, result.filename, result.mime);
+    downloadText(result.content, filename, result.mime);
     return;
   }
   const binary = atob(result.content);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  download(new Blob([bytes], { type: result.mime }), result.filename);
+  download(new Blob([bytes], { type: result.mime }), filename);
 }
 
 export async function rasterize(

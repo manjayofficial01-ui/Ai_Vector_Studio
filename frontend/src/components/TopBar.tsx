@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   CircleHelp,
@@ -22,6 +22,41 @@ interface Props {
   onOpenHelp: () => void;
 }
 
+const EXPORT_ITEMS: Array<[string, string]> = [
+  ['copy', 'Copy SVG source'],
+  ['svg', 'SVG — original'],
+  ['svg-browser', 'SVG — browser optimized'],
+  ['svg-editor', 'SVG — design editor'],
+  ['svg-compact', 'SVG — compact'],
+  ['svgz', 'SVGZ — compressed'],
+  ['dxf', 'DXF — CAD / laser (mm)'],
+  ['ase', 'ASE — Adobe swatches'],
+  ['eps', 'EPS — PostScript vector'],
+  ['pdf', 'PDF — true vector'],
+  ['png', 'PNG — 2048px'],
+  ['jpeg', 'JPEG — 2048px'],
+  ['webp', 'WebP — web raster'],
+  ['tiff', 'TIFF — print (300 DPI)'],
+  ['bmp', 'BMP — uncompressed'],
+  ['psd', 'PSD — Photoshop (layered)'],
+  ['ico', 'ICO — favicon 256px'],
+  ['raw', 'Raw generation text'],
+  ['project', 'Project JSON'],
+];
+
+const SERVER_FORMATS = new Set(['svg', 'svg-browser', 'svg-editor', 'svg-compact', 'svgz', 'pdf', 'eps', 'dxf', 'ase', 'raw', 'project']);
+const RASTER_KINDS = new Set(['webp', 'tiff', 'bmp', 'ico']);
+const LABELS: Record<string, string> = Object.fromEntries(EXPORT_ITEMS);
+
+/** Short name for toasts: "SVG — original" -> "SVG". */
+function nameOf(kind: string): string {
+  return (LABELS[kind] ?? kind).split(' — ')[0];
+}
+
+function slugify(title: string | undefined): string {
+  return title?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') ?? '';
+}
+
 export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
   const {
     theme,
@@ -39,16 +74,42 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
   } = useStudio();
   const [menuOpen, setMenuOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const active = providers.find((provider) => provider.id === providerId);
   const document = finalSvg || previewSvg;
   const busy = status === 'generating' || status === 'connecting' || status === 'validating' || status === 'continuing';
+  const baseName = slugify(project?.title) || 'vector-studio';
+
+  /** Close the menu; keyboard dismissals return focus to the trigger. */
+  const closeMenu = (restoreFocus: boolean): void => {
+    setMenuOpen(false);
+    if (restoreFocus) triggerRef.current?.focus();
+  };
+
+  // Outside pointerdown dismisses the menu. No mouseleave: a stray pointer
+  // movement must not take the menu away mid-travel, and touch has no mouseleave.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) closeMenu(false);
+    };
+    window.document.addEventListener('pointerdown', onPointerDown);
+    return () => window.document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuOpen]);
+
+  /** The trigger re-enables on the next paint; focus after that. */
+  const focusTriggerLater = (): void => {
+    setTimeout(() => triggerRef.current?.focus(), 0);
+  };
 
   const quickDownload = async () => {
     if (!document) return;
     try {
       const result = await api.exportFile(document, 'svg', undefined, generation?.id);
-      downloadText(result.content, result.filename, result.mime);
+      downloadText(result.content, `${baseName}.svg`, result.mime);
       notify('success', 'SVG downloaded');
     } catch (error) {
       notify('error', (error as Error).message);
@@ -56,7 +117,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
   };
 
   const runExport = async (kind: string) => {
-    setMenuOpen(false);
+    closeMenu(false);
     if (!document) {
       notify('warning', 'Generate a vector document first');
       return;
@@ -68,7 +129,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         notify('success', 'SVG source copied');
         return;
       }
-      if (kind === 'svg' || kind === 'svg-browser' || kind === 'svg-editor' || kind === 'svg-compact' || kind === 'svgz' || kind === 'pdf' || kind === 'eps' || kind === 'dxf' || kind === 'ase' || kind === 'raw' || kind === 'project') {
+      if (SERVER_FORMATS.has(kind)) {
         const result = await api.exportFile(
           document,
           kind,
@@ -79,32 +140,34 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           },
           generation?.id,
         );
-        downloadExportResult(result);
-        notify('success', `${kind} exported`);
+        const extension = result.filename.includes('.') ? result.filename.split('.').pop() : kind;
+        downloadExportResult(result, `${baseName}.${extension}`);
+        notify('success', `${nameOf(kind)} exported`);
         return;
       }
       if (kind === 'png') {
-        await exportRaster(document, 'vector-studio.png', { width: 2048, height: 2048, format: 'png' });
-        notify('success', 'PNG exported at 2048px');
+        await exportRaster(document, `${baseName}.png`, { width: 2048, height: 2048, format: 'png' });
+        notify('success', `${nameOf(kind)} exported at 2048px`);
         return;
       }
       if (kind === 'jpeg') {
-        await exportRaster(document, 'vector-studio.jpg', {
+        await exportRaster(document, `${baseName}.jpg`, {
           width: 2048,
           height: 2048,
           format: 'jpeg',
           background: COLOR.neutral50,
           quality: 0.92,
         });
-        notify('success', 'JPEG exported at 2048px');
+        notify('success', `${nameOf(kind)} exported at 2048px`);
         return;
       }
       if (kind === 'psd') {
         try {
-          const layerCount = await exportLayeredPsd(document, 'vector-studio.psd', {
+          const layerCount = await exportLayeredPsd(document, `${baseName}.psd`, {
             width: 2048,
             height: 2048,
             dpi: 300,
+            onProgress: (done, total) => setExportProgress(`Layer ${Math.min(done + 1, total)}/${total}`),
           });
           if (layerCount !== null) {
             notify('success', `PSD exported at 2048px (${layerCount} layer${layerCount === 1 ? '' : 's'})`);
@@ -113,7 +176,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         } catch {
           // No separable layers or rasterization failed — fall through to flat.
         }
-        await exportRaster(document, 'vector-studio.psd', {
+        await exportRaster(document, `${baseName}.psd`, {
           width: 2048,
           height: 2048,
           format: 'psd',
@@ -122,9 +185,9 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         notify('success', 'PSD exported at 2048px (flattened)');
         return;
       }
-      if (kind === 'webp' || kind === 'tiff' || kind === 'bmp' || kind === 'ico') {
+      if (RASTER_KINDS.has(kind)) {
         const size = kind === 'ico' ? { width: 256, height: 256 } : { width: 2048, height: 2048 };
-        await exportRaster(document, `vector-studio.${kind}`, {
+        await exportRaster(document, `${baseName}.${kind}`, {
           ...size,
           format: kind as RasterFormat,
           // 24-bit BMP has no alpha channel; JPEG/WebP flatten too. TIFF
@@ -133,13 +196,15 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           dpi: 300,
           quality: 0.92,
         });
-        notify('success', `${kind.toUpperCase()} exported at ${size.width}px`);
+        notify('success', `${nameOf(kind)} exported at ${size.width}px`);
         return;
       }
     } catch (error) {
       notify('error', (error as Error).message);
     } finally {
       setExporting(false);
+      setExportProgress(null);
+      focusTriggerLater();
     }
   };
 
@@ -181,19 +246,28 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           </select>
         </div>
 
-        <div className="relative">
-          <Button aria-label="Export" onClick={() => setMenuOpen((open) => !open)} icon={<Download size={16} strokeWidth={1.75} />} disabled={!document || exporting}>
-            <span className="max-md:hidden">Export</span>
+        <div className="relative" ref={menuRef}>
+          <Button
+            ref={triggerRef}
+            aria-label="Export"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-busy={exporting}
+            onClick={() => setMenuOpen((open) => !open)}
+            icon={<Download size={16} strokeWidth={1.75} />}
+            disabled={!document || exporting}
+          >
+            <span className="max-md:hidden">{exporting && exportProgress ? exportProgress : 'Export'}</span>
             <ChevronDown size={16} strokeWidth={1.75} className="max-md:hidden" />
           </Button>
           {menuOpen && (
             <div
               role="menu"
+              aria-label="Export formats"
               className="absolute right-0 top-10 z-30 max-h-[70vh] w-56 overflow-y-auto rounded-md border border-control bg-surface p-1 shadow-e2"
-              onMouseLeave={() => setMenuOpen(false)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
-                  setMenuOpen(false);
+                  closeMenu(true);
                   return;
                 }
                 if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -206,27 +280,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
                 items[next]?.focus();
               }}
             >
-              {[
-                ['copy', 'Copy SVG source'],
-                ['svg', 'SVG — original'],
-                ['svg-browser', 'SVG — browser optimized'],
-                ['svg-editor', 'SVG — design editor'],
-                ['svg-compact', 'SVG — compact'],
-                ['svgz', 'SVGZ — compressed'],
-                ['dxf', 'DXF — CAD / laser (mm)'],
-                ['ase', 'ASE — Adobe swatches'],
-                ['eps', 'EPS — PostScript vector'],
-                ['pdf', 'PDF — true vector'],
-                ['png', 'PNG — 2048px'],
-                ['jpeg', 'JPEG — 2048px'],
-                ['webp', 'WebP — web raster'],
-                ['tiff', 'TIFF — print (300 DPI)'],
-                ['bmp', 'BMP — uncompressed'],
-                ['psd', 'PSD — Photoshop (layered)'],
-                ['ico', 'ICO — favicon 256px'],
-                ['raw', 'Raw generation text'],
-                ['project', 'Project JSON'],
-              ].map(([kind, label], index) => (
+              {EXPORT_ITEMS.map(([kind, label], index) => (
                 <button
                   key={kind}
                   role="menuitem"

@@ -344,7 +344,12 @@ export interface LayeredPsdOptions {
   width: number;
   height: number;
   dpi: number;
+  /** Called before each layer rasterizes: (completed, total). */
+  onProgress?: (done: number, total: number) => void;
 }
+
+/** Let the browser repaint between layers so progress updates actually show. */
+const yieldToUi = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /**
  * Build a true layered PSD from an SVG document. Each top-level element becomes
@@ -362,7 +367,9 @@ export async function buildLayeredPsd(
   if (document.getElementsByTagName('parsererror').length) return null;
 
   const layerData: PsdLayerData[] = [];
-  for (const layer of layers) {
+  for (const [index, layer] of layers.entries()) {
+    options.onProgress?.(index, layers.length);
+    await yieldToUi();
     const image = await rasterizeIsolated(document, layer.node, options.width, options.height);
     const bounds = alphaBounds(image.data, image.width, image.height);
     if (bounds) {
@@ -385,6 +392,7 @@ export async function buildLayeredPsd(
     }
   }
   if (layerData.length === 0) return null;
+  options.onProgress?.(layers.length, layers.length);
 
   const canvas = await rasterize(svg, options.width, options.height);
   const context = canvas.getContext('2d');
