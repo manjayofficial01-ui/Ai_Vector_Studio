@@ -3,7 +3,7 @@
 Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.3.2-blue)
+![Version](https://img.shields.io/badge/version-0.3.3-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
@@ -38,16 +38,16 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.3.2.exe` (139.1 MB) from the [v0.3.2 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.2).
+1. Download `Ai_Vector_Studio.Setup.0.3.3.exe` (153.1 MB) from the [v0.3.3 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.3).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
 The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
 
-SHA-256 for the 0.3.2 installer:
+SHA-256 for the 0.3.3 installer:
 
 ```text
-b4a6b652bd1c3604bbbc05b1beb4a0bea0f48c50ca5b11f561d5bff6c0abcdc3
+b76fb3ded1f2f7627ef4f5d3493f30875c1a8d19ab0e3a8e0398cd60b74c7c42
 ```
 
 ### Run from source
@@ -171,7 +171,7 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 - Backend: **138 tests passing** (run from `backend/`, not the repo root).
 - Frontend: **56 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
-- Windows NSIS installer 0.3.1 built; the bundled backend answers `/health` with version 0.3.1, serves `/api/v1/providers` and the packaged frontend; installer metadata, checksum and signature status verified.
+- Windows NSIS installer 0.3.3 built; the bundled backend answers `/health` with version 0.3.3, serves `/api/v1/providers` and the packaged frontend; installer metadata, checksum and signature status verified.
 - Real-provider generation, clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
 
 ## Author / Publisher

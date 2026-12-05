@@ -1,6 +1,6 @@
 # Changelog — cycle 2 (artifact contract)
 
-## 2026-12-05 — security hardening, edit durability and production export
+## 2026-12-05 — v0.3.3: security hardening, edit durability and production export
 
 **Fixed**
 

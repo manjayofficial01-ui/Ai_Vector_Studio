@@ -1,7 +1,7 @@
 {
   "name": "ai-vector-studio",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.",
   "author": {
     "name": "Manjay Dongol",
@@ -30,7 +30,7 @@
   "build": {
     "appId": "com.manjayofficial01.ai-vector-studio",
     "productName": "Ai_Vector_Studio",
-    "copyright": "Copyright \u00a9 2026 Manjay Dongol",
+    "copyright": "Copyright © 2026 Manjay Dongol",
     "asar": true,
     "directories": {
       "output": "release",

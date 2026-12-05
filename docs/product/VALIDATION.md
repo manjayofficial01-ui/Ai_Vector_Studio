@@ -139,3 +139,19 @@ A second evidence-gated pass over the hardening commit found three confirmed def
 | Compose publishes the frontend on `127.0.0.1:5173` instead of all interfaces | YAML review; `docker compose config` not run (Docker unavailable) | default profile is local-only |
 
 One candidate remains without a code change: Electron's blanket permission denial may block `navigator.clipboard.writeText` on platforms that request `clipboard-sanitized-write`. It needs a runtime check before widening the permission allowlist.
+
+## 0.3.3 release build (2026-12-05)
+
+| Check | Result |
+|---|---|
+| Backend runtime rebuild (`package_backend.py`) | backend and MCP executables rebuilt |
+| Packaged backend `/health` | `0.3.3` |
+| Bundled frontend `/` | 200, `text/html` |
+| Packaged export smoke | SVGZ gzip, PDF `%PDF-`, EPS `%!PS-Adobe`, DXF `SECTION` |
+| Packaged provider-key write | SQLite value starts `enc:v1:`; plaintext absent |
+| Windows installer | `Ai_Vector_Studio Setup 0.3.3.exe`, 160,571,317 bytes, unsigned |
+| Installer SHA-256 | `b76fb3ded1f2f7627ef4f5d3493f30875c1a8d19ab0e3a8e0398cd60b74c7c42` |
+| Executable metadata | FileVersion `0.3.3`, ProductVersion `0.3.3.0` |
+| `app.asar` package version | `0.3.3` |
+
+Not executed: clean-machine install/launch, code signing, real-provider generation, screen-reader checks, Docker runtime, Electron clipboard-permission runtime test.
