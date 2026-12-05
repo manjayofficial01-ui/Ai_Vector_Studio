@@ -3,7 +3,7 @@
 Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.3.4-blue)
+![Version](https://img.shields.io/badge/version-0.3.5-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
@@ -29,7 +29,7 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 - **Artifact contract** — deterministic colour-count enforcement, measured certificate (colours, nodes, paths, gradients, true-vector status, palette ΔE), accessible SVG semantics, optimiser and server-authored export provenance.
 - **Parametric head (S1)** — a deterministic, side-effect-free head rig renders certified SVG from pose and stylisation controls; no provider call, generation row or demographic inference is involved. See [docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md](docs/product/PARAMETRIC-HEAD-BRAIN-BLUEPRINT.md).
 - **Compare and replay** — side-by-side, slider, overlay and difference views; replay of the actual streamed generation with WebM export where supported.
-- **Export profiles** — SVG, compact SVG, browser SVG, SVGZ, true vector PDF, EPS, DXF (CAD/laser), ASE (Adobe swatches), PNG, JPEG, raw model text and project JSON. PDF and EPS support print bleed; server-side formats keep vector geometry and re-run the security boundary.
+- **Export profiles** — SVG, compact SVG, browser SVG, SVGZ, true vector PDF, EPS, DXF (CAD/laser), ASE (Adobe swatches), PNG, JPEG, WebP, TIFF (300 DPI metadata), BMP, layered PSD (each top-level SVG element becomes a Photoshop layer; hidden layers keep their pixels with the hidden flag, plus a flattened composite), ICO (256px favicon), raw model text and project JSON. PDF and EPS support print bleed; server-side formats keep vector geometry and re-run the security boundary.
 - **Print preparation** — named spot colours with CIELAB snapping and separation metadata, knockout/overprint flags, deterministic preflight (open paths, min stroke/gap, tiny objects, live text, raster content, colour-count and white-underbase checks) reported on the artifact certificate.
 - **Cutting workflows** — centreline tracing with Zhang-Suen skeletonisation, kerf compensation and stroke-only cut layers for vinyl/laser cutters; conservative circle/ellipse/rectangle primitive fitting and linear-gradient fitting during outline tracing.
 - **Image preprocessing** — auto-crop, deskew, background removal and 2–4× upscale with recorded transform metadata.
@@ -43,16 +43,16 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 ### Windows installer
 
-1. Download `Ai_Vector_Studio.Setup.0.3.4.exe` (153.5 MB) from the [v0.3.4 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.4).
+1. Download `Ai_Vector_Studio.Setup.0.3.5.exe` (153.9 MB) from the [v0.3.5 release](https://github.com/manjayofficial01-ui/Ai_Vector_Studio/releases/tag/v0.3.5).
 2. Run the installer and choose an installation directory.
 3. Launch **Ai_Vector_Studio** from the Start menu or desktop shortcut.
 
 The current installer is unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** only if you trust the source and have verified the checksum.
 
-SHA-256 for the 0.3.4 installer:
+SHA-256 for the 0.3.5 installer:
 
 ```text
-88628e4766ba91f2af923b769dc7d4404b86de85992441bfb9cf895022a0cc55
+f9936fbc8b67289b65ac92047b4e16c2c42e55af482b188bbd13a08119dd7cfa
 ```
 
 ### Run from source
@@ -93,7 +93,7 @@ Open `http://localhost:5173`.
 2. Upload an image or choose a sample.
 3. Click **Vectorize**.
 4. Inspect **Preview**, **Code**, **Replay** and **Compare**.
-5. Edit layers or source, then export SVG, PNG, JPEG or PDF.
+5. Edit layers or source, then export SVG, PNG, JPEG, WebP, TIFF, PSD or PDF.
 
 Mock mode is deterministic and is not AI. Real inference requires a configured provider; no model weights are bundled.
 
@@ -193,7 +193,7 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 - Backend: **159 tests passing** (run from `backend/`, not the repo root).
 - Frontend: **57 tests passing**, typecheck/lint clean, production build clean.
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
-- Windows NSIS installer 0.3.4 built; the bundled backend answers `/health` with version 0.3.4, serves `/api/v1/providers` (including `local-model` and runtime scan) and the packaged frontend; exports smoke-tested (SVGZ, PDF, EPS, DXF, ASE); provider keys verified encrypted at rest; scoped API key issue/revoke verified; installer metadata, checksum and signature status verified.
+- Windows NSIS installer 0.3.5 built (`Ai_Vector_Studio Setup 0.3.5.exe`, 161,408,585 bytes, unsigned); the bundled backend answers `/health` with version 0.3.5, serves `/api/v1/providers` and the packaged frontend, and `/api/v1/export` answers 200 for SVGZ. Backend 159 tests and frontend 65 tests (incl. raster encoders and layered PSD record layout) pass. Layered PSD verified with psd-tools: layer names, order, visibility flags, bounds, per-layer pixels and composite match. Installer metadata, checksum and signature status verified.
 - Real local-runtime generation (live Ollama/LM Studio), clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
 
 ## Author / Publisher

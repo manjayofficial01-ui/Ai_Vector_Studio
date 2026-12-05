@@ -221,7 +221,7 @@ export function moveElement(
   return serialize(document);
 }
 
-const FRIENDLY_TAGS: Record<string, string> = {
+export const FRIENDLY_TAGS: Record<string, string> = {
   g: 'Group',
   rect: 'Rectangle',
   circle: 'Circle',

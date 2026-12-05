@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { Button, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
-import { copyText, downloadExportResult, downloadText, exportRaster } from '../engines/export';
+import { copyText, downloadExportResult, downloadText, exportRaster, type RasterFormat } from '../engines/export';
+import { exportLayeredPsd } from '../engines/psd';
 import { api } from '../api/client';
 import { COLOR } from '../styles/colorTokens';
 
@@ -98,6 +99,43 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
         notify('success', 'JPEG exported at 2048px');
         return;
       }
+      if (kind === 'psd') {
+        try {
+          const layerCount = await exportLayeredPsd(document, 'vector-studio.psd', {
+            width: 2048,
+            height: 2048,
+            dpi: 300,
+          });
+          if (layerCount !== null) {
+            notify('success', `PSD exported at 2048px (${layerCount} layer${layerCount === 1 ? '' : 's'})`);
+            return;
+          }
+        } catch {
+          // No separable layers or rasterization failed — fall through to flat.
+        }
+        await exportRaster(document, 'vector-studio.psd', {
+          width: 2048,
+          height: 2048,
+          format: 'psd',
+          dpi: 300,
+        });
+        notify('success', 'PSD exported at 2048px (flattened)');
+        return;
+      }
+      if (kind === 'webp' || kind === 'tiff' || kind === 'bmp' || kind === 'ico') {
+        const size = kind === 'ico' ? { width: 256, height: 256 } : { width: 2048, height: 2048 };
+        await exportRaster(document, `vector-studio.${kind}`, {
+          ...size,
+          format: kind as RasterFormat,
+          // 24-bit BMP has no alpha channel; JPEG/WebP flatten too. TIFF
+          // and ICO keep the transparent background.
+          background: kind === 'bmp' ? COLOR.neutral50 : undefined,
+          dpi: 300,
+          quality: 0.92,
+        });
+        notify('success', `${kind.toUpperCase()} exported at ${size.width}px`);
+        return;
+      }
     } catch (error) {
       notify('error', (error as Error).message);
     } finally {
@@ -151,7 +189,7 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-10 z-30 w-56 rounded-md border border-control bg-surface p-1 shadow-e2"
+              className="absolute right-0 top-10 z-30 max-h-[70vh] w-56 overflow-y-auto rounded-md border border-control bg-surface p-1 shadow-e2"
               onMouseLeave={() => setMenuOpen(false)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
@@ -181,6 +219,11 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
                 ['pdf', 'PDF — true vector'],
                 ['png', 'PNG — 2048px'],
                 ['jpeg', 'JPEG — 2048px'],
+                ['webp', 'WebP — web raster'],
+                ['tiff', 'TIFF — print (300 DPI)'],
+                ['bmp', 'BMP — uncompressed'],
+                ['psd', 'PSD — Photoshop (layered)'],
+                ['ico', 'ICO — favicon 256px'],
                 ['raw', 'Raw generation text'],
                 ['project', 'Project JSON'],
               ].map(([kind, label], index) => (
