@@ -173,3 +173,25 @@ map).
 
 Not executed: real local-runtime scan against a live Ollama/LM Studio install,
 signed installer rebuild for the new features (next release), Docker runtime.
+
+## 0.3.4 release build (2026-12-05)
+
+| Check | Result |
+|---|---|
+| Backend runtime rebuild (`package_backend.py`) | backend and MCP executables rebuilt with the review-implementation wave |
+| Packaged backend `/health` | `0.3.4` |
+| Packaged `/api/v1/provider-types` | includes `local-model` |
+| Packaged runtime scan `GET /api/v1/providers/local-runtimes` | live; 8 loopback ports probed |
+| Packaged local-model provider creation | keyless, `continuation` capability true |
+| Bundled frontend | `resources/frontend-dist/index.html` present with app root |
+| Packaged export smoke | SVGZ gzip, PDF `%PDF-1`, EPS `%!PS-A`, DXF `SECTION`, ASE `ASEF` |
+| Packaged provider-key write | SQLite value starts `enc:v1:`; plaintext absent |
+| Packaged scoped API key | issued with `read` scope, revoked immediately |
+| Windows installer | `Ai_Vector_Studio Setup 0.3.4.exe`, 160,990,426 bytes, unsigned |
+| Installer SHA-256 | `88628e4766ba91f2af923b769dc7d4404b86de85992441bfb9cf895022a0cc55` |
+| Executable metadata | FileVersion `0.3.4`, ProductVersion `0.3.4` |
+| `app.asar` package version | `0.3.4` |
+
+Not executed: clean-machine install/launch, code signing, live local-runtime generation
+against Ollama/LM Studio, real remote-provider generation, screen-reader checks,
+Docker runtime, Electron clipboard-permission runtime test.
