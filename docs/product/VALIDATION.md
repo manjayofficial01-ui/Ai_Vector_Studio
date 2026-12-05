@@ -113,10 +113,10 @@ A fresh reviewer inspected `c709d0a..HEAD` without the builder's summary and rep
 
 | Command | Result |
 |---|---|
-| `cd backend && PYTHONPATH=. .venv/Scripts/python.exe -m pytest tests` | 137 passed (baseline 124; 13 new regressions) |
-| `npm --prefix frontend test -- --run` | 11 files, 55 passed (baseline 9 files, 51 passed) |
+| `cd backend && PYTHONPATH=. .venv/Scripts/python.exe -m pytest tests` | 138 passed (baseline 124; 14 new regressions) |
+| `npm --prefix frontend test -- --run` | 12 files, 56 passed (baseline 9 files, 51 passed) |
 | `npm --prefix frontend run lint` | clean |
-| `npm --prefix frontend run build` | clean, `dist/assets/index-BzzrHWtu.js` emitted |
+| `npm --prefix frontend run build` | clean, `dist/assets/index-DUS2y0HW.js` emitted |
 | Export smoke (`build_export`) | SVGZ gzip header, PDF `%PDF-`, EPS `%!PS-Adobe`, DXF `SECTION` present |
 | Deep-chain regression | 1,100-hop `<use>` chain returns `reference-depth` warning, no exception |
 | Auth regression | `/api/v1/providers` 401 without token, 200 with bearer; SSE query token reaches 404 route |
@@ -126,3 +126,15 @@ Not executed in this cycle: packaged installer, Electron runtime, nginx containe
 ### Cold diff review follow-ups
 
 An independent read-only pass over the uncommitted diff found and fixed: (1) TypeScript type annotation in `main.cjs` (P0, Electron would not load); (2) limit flags not breaking the outer take loop; (3) CORS ordering and security headers on early errors; (4) unsafe `re.sub` replacement string from a duplicate id; (5) DXF parser `IndexError` on truncated paths; (6) slot leak on cancellation; (7) stale certificate after manual edit; (8) CodeMirror edits bypassing history/autosave; (9) compose proxy trust so nginx can reach the backend without a token. Re-verified after fixes: 137 backend passed, 55 frontend passed, typecheck/build clean, `node --check` clean for both Electron scripts.
+
+### Bug Hunter follow-up (sealed `4759199`)
+
+A second evidence-gated pass over the hardening commit found three confirmed defects and fixed them with regressions:
+
+| Fix | Regression | Result |
+|---|---|---|
+| SSE `?token=` values are URL-decoded before comparison | `test_sse_query_token_is_url_decoded` | 138 backend passed |
+| Autosave PATCHes are serialized; late responses cannot overwrite newer edits or repaint save state after reset | `autosave.test.ts` | 56 frontend passed |
+| Removed the dead print-window `exportPdf` helper | static reference check | typecheck/build clean |
+
+Two candidates were reported without code changes: Electron's blanket permission denial may block `navigator.clipboard.writeText` on platforms that request `clipboard-sanitized-write`, and the default Docker Compose profile remains tokenless by design for trusted-local use. Both need a product decision before changing the security posture.

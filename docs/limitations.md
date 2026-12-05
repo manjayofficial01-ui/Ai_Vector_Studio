@@ -2,8 +2,8 @@
 
 ## Verified in this build
 
-- 137 backend tests pass (Dec 2026), including upload → preprocessing → mock generation → SSE streaming → validation → replay → export plus provider-adapter, event-race, security-hardening and revision-regression cases.
-- 55 frontend tests pass (Dec 2026), covering incremental parsing, safe preview, editor operations, replay reconstruction, notifications, edit history, API auth headers and upload pre-flight validation.
+- 138 backend tests pass (Dec 2026), including upload → preprocessing → mock generation → SSE streaming → validation → replay → export plus provider-adapter, event-race, security-hardening and revision-regression cases.
+- 56 frontend tests pass (Dec 2026), covering incremental parsing, safe preview, editor operations, replay reconstruction, notifications, edit history, autosave ordering, API auth headers and upload pre-flight validation.
 - Image input was verified end-to-end in the packaged desktop app: native dialog, drag & drop and clipboard paste all upload and preview an image, and the same paths were exercised against the packaged build.
 - Frontend typecheck and production build pass.
 - Unsafe SVG (scripts, event handlers, external references, raster embedding, DTD/entities) is rejected or removed by the server-side boundary and by the preview sanitizer.

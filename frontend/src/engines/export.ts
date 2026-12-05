@@ -130,24 +130,6 @@ export async function exportRaster(
   download(blob, filename);
 }
 
-export function exportPdf(svg: string, title: string): void {
-  const windowHandle = window.open('', '_blank');
-  if (!windowHandle) throw new Error('Pop-up blocked; allow pop-ups to export PDF');
-  const document = windowHandle.document;
-  // Render through an <img> data URL: scripts and event handlers inside an
-  // SVG loaded as an image never execute, even if the source was edited.
-  document.title = title;
-  document.head.innerHTML =
-    '<style>@page{margin:12mm}body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh}img{max-width:100%;max-height:100vh}</style>';
-  document.body.innerHTML = '';
-  const image = document.createElement('img');
-  image.alt = title;
-  image.src = svgToDataUrl(svg);
-  document.body.appendChild(image);
-  windowHandle.focus();
-  image.onload = () => setTimeout(() => windowHandle.print(), 100);
-}
-
 export function webmSupported(): boolean {
   return (
     typeof MediaRecorder !== 'undefined' &&

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+from urllib.parse import parse_qs
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -124,11 +125,9 @@ class SecurityMiddleware:
     ) -> bool:
         supplied = _header(headers, "authorization") or ""
         bearer = supplied[7:].strip() if supplied.lower().startswith("bearer ") else ""
-        query_token = ""
-        for part in query.split("&"):
-            if part.startswith("token="):
-                query_token = part[6:]
-                break
+        # URLSearchParams percent-encodes reserved characters in environment
+        # supplied tokens, so decode the SSE query value before comparing it.
+        query_token = parse_qs(query, keep_blank_values=True).get("token", [""])[0]
         candidate = bearer or query_token
         if self.token:
             return bool(candidate) and hmac.compare_digest(candidate, self.token)

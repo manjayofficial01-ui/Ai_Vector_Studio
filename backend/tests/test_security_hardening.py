@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import gzip
 import io
+from urllib.parse import quote
 
 import pytest
 from PIL import Image
@@ -101,6 +102,16 @@ async def test_sse_query_token_is_accepted(client, monkeypatch):
     monkeypatch.setattr(settings, "api_token", "test-secret-token")
     response = await client.get(
         "/api/v1/generations/unknown/events?token=test-secret-token"
+    )
+    assert response.status_code == 404  # authenticated, so the route's 404 is reached
+
+
+async def test_sse_query_token_is_url_decoded(client, monkeypatch):
+    token = "team+token/with=chars"
+    monkeypatch.setattr(settings, "api_token", token)
+    encoded = quote(token, safe="")
+    response = await client.get(
+        f"/api/v1/generations/unknown/events?token={encoded}"
     )
     assert response.status_code == 404  # authenticated, so the route's 404 is reached
 

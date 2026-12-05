@@ -22,6 +22,12 @@
 
 - IP-pinned SSRF guard (S6), batched streamed event writes (S11), batch/CLI/scoped API keys, offline model runtime, spot colours/preflight, centreline and quality benchmark.
 
+### Bug Hunter follow-up (sealed `4759199`)
+
+- SSE query tokens are now URL-decoded before comparison, so `API_TOKEN` values containing `+`, `/` or `=` work with `EventSource`.
+- Autosave writes are serialized through one queue; a slow earlier PATCH can no longer overwrite a newer edit, and late responses cannot repaint save state after a reset.
+- Removed the dead print-window `exportPdf` helper after the server-side vector PDF export replaced its only caller.
+
 ## 2026-12-04 — v0.3.2: layer controls, vectorization parity, and geometry/palette assurance
 
 **Fixed**

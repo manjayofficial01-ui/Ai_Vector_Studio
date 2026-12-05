@@ -187,26 +187,74 @@ function scheduleNotificationDismiss(id: number, kind: Notification['kind']) {
 }
 
 let lastCommitAt = 0;
-let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-async function saveDocument(svg: string): Promise<void> {
-  const generationId = useStudio.getState().generation?.id;
-  if (!generationId) return;
+interface AutosaveRequest {
+  id: number;
+  generationId: string;
+  svg: string;
+  resolve: () => void;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+let autosaveSequence = 0;
+let pendingAutosave: AutosaveRequest | null = null;
+let autosaveChain: Promise<void> = Promise.resolve();
+
+function cancelPendingAutosave(): void {
+  if (!pendingAutosave) return;
+  if (pendingAutosave.timer) clearTimeout(pendingAutosave.timer);
+  pendingAutosave.resolve();
+  pendingAutosave = null;
+}
+
+async function persistSvg(generationId: string, svg: string): Promise<void> {
+  // A response from a reset generation must not repaint save state.
+  if (useStudio.getState().generation?.id !== generationId) return;
   useStudio.setState({ saveState: 'saving' });
   try {
     await api.saveSvg(generationId, svg);
-    useStudio.setState({ saveState: 'saved', savedAt: new Date().toISOString() });
+    if (useStudio.getState().generation?.id === generationId) {
+      useStudio.setState({ saveState: 'saved', savedAt: new Date().toISOString() });
+    }
   } catch {
-    useStudio.setState({ saveState: 'error' });
+    if (useStudio.getState().generation?.id === generationId) {
+      useStudio.setState({ saveState: 'error' });
+    }
   }
 }
 
+/** Serialise writes so a slow earlier PATCH cannot overwrite a newer edit. */
+function enqueueAutosave(generationId: string, svg: string, delayMs: number): Promise<void> {
+  cancelPendingAutosave();
+  const id = ++autosaveSequence;
+  let done!: () => void;
+  const completion = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  const request: AutosaveRequest = { id, generationId, svg, resolve: done };
+  pendingAutosave = request;
+
+  const dispatch = (): void => {
+    if (pendingAutosave?.id !== id) {
+      done();
+      return;
+    }
+    pendingAutosave = null;
+    autosaveChain = autosaveChain.then(async () => {
+      await persistSvg(generationId, svg);
+      done();
+    });
+  };
+
+  if (delayMs > 0) request.timer = setTimeout(dispatch, delayMs);
+  else dispatch();
+  return completion;
+}
+
 function scheduleAutosave(svg: string): void {
-  if (autosaveTimer) clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(() => {
-    autosaveTimer = null;
-    void saveDocument(svg);
-  }, 1500);
+  const generationId = useStudio.getState().generation?.id;
+  if (!generationId) return;
+  void enqueueAutosave(generationId, svg, 1500);
 }
 
 /** Apply an SVG document with an optional undo-stack entry. */
@@ -439,8 +487,10 @@ export const useStudio = create<StudioState>((set, get) => ({
     applyDocument(next.present, undefined, false);
   },
   saveEdits: async () => {
-    const svg = get().finalSvg;
-    if (svg) await saveDocument(svg);
+    const state = get();
+    const generationId = state.generation?.id;
+    if (!generationId || !state.finalSvg) return;
+    await enqueueAutosave(generationId, state.finalSvg, 0);
   },
   setTab: (tab) => set({ tab }),
   setZoom: (zoom) => set({ zoom: Math.min(8, Math.max(0.1, zoom)) }),
@@ -476,8 +526,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   setHeadRig: (headRig) => set({ headRig }),
 
   resetGeneration: () => {
-    if (autosaveTimer) clearTimeout(autosaveTimer);
-    autosaveTimer = null;
+    cancelPendingAutosave();
     lastCommitAt = 0;
     set({
       status: get().image ? 'image-loaded' : 'empty',
