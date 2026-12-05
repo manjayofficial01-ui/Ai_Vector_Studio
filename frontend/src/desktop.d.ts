@@ -21,6 +21,11 @@ export interface DesktopSaveOptions {
   filters?: Array<{ name: string; extensions: string[] }>;
 }
 
+export interface DesktopSaveChoice {
+  canceled: boolean;
+  filePath?: string;
+}
+
 export interface DesktopApi {
   /** Per-launch backend credential, supplied only to the isolated renderer. */
   token?: string;
@@ -29,6 +34,9 @@ export interface DesktopApi {
   setTheme: (theme: 'dark' | 'light') => Promise<void>;
   saveText: (options: DesktopSaveOptions & { content: string }) => Promise<string | null>;
   saveBinary: (options: DesktopSaveOptions, data: Uint8Array) => Promise<string | null>;
+  /** Dialog-first save: pick a path and format, then write with writeBinary. */
+  chooseSavePath: (options: DesktopSaveOptions) => Promise<DesktopSaveChoice>;
+  writeBinary: (filePath: string, data: Uint8Array) => Promise<string>;
   on: (channel: 'menu:vectorize' | 'menu:stop' | 'menu:new-project' | 'menu:open-image', callback: () => void) => () => void;
 }
 

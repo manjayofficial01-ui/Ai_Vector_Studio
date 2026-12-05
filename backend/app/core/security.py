@@ -2,9 +2,12 @@
 
 The desktop shell generates a per-launch token and passes it as ``API_TOKEN``;
 the renderer receives the same value through the isolated preload bridge. A
-hosted deployment must configure ``API_TOKEN`` itself. Tokenless requests are
-accepted only from loopback (or the in-process test client), which keeps the
-local developer workflow usable without weakening a network-exposed install.
+hosted deployment must configure ``API_TOKEN`` itself. When a token is
+configured, every request must carry it (``Authorization: Bearer`` or the
+``?token=`` query used by SSE and other header-less clients). Only when no
+token is configured are tokenless loopback requests (or the in-process test
+client) accepted, which keeps the local developer workflow usable without
+weakening a network-exposed install.
 """
 
 from __future__ import annotations

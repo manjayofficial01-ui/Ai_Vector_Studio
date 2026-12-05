@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Columns2, GitCompareArrows, Layers2, ScanLine, Skull, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Button, EmptyState, IconButton } from './ui';
 import { HeadQuickBar } from './HeadQuickBar';
@@ -18,10 +18,39 @@ export function ComparePane() {
   const [analyzing, setAnalyzing] = useState(false);
   const [headBarOpen, setHeadBarOpen] = useState(false);
   const source = finalSvg || previewSvg;
-  const originalUrl = useMemo(
-    () => (image ? `/api/v1/images/${image.id}/file` : ''),
-    [image],
-  );
+  // The API requires a Bearer token when configured (the desktop always sets
+  // one), and an <img> cannot send headers — so fetch the bytes with auth and
+  // hand the DOM a blob: URL instead of a bare API URL.
+  const originalBlob = useRef<Blob | null>(null);
+  const [originalUrl, setOriginalUrl] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    if (!image) {
+      setOriginalUrl('');
+      originalBlob.current = null;
+      return;
+    }
+    api
+      .imageBlob(image.id)
+      .then((blob) => {
+        if (!active) return;
+        originalBlob.current = blob;
+        objectUrl = URL.createObjectURL(blob);
+        setOriginalUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) {
+          originalBlob.current = null;
+          setOriginalUrl('');
+        }
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [image]);
 
   useEffect(() => {
     let active = true;
@@ -57,19 +86,14 @@ export function ComparePane() {
   };
 
   const analyze = async () => {
-    if (!originalUrl || !rendered) return;
+    if (!originalBlob.current || !rendered) return;
     setAnalyzing(true);
     try {
       const originalData = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
-        fetch(originalUrl)
-          .then((response) => response.blob())
-          .then((blob) => {
-            reader.onload = () => resolve(String(reader.result));
-            reader.onerror = () => reject(new Error('Could not read original image'));
-            reader.readAsDataURL(blob);
-          })
-          .catch(reject);
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Could not read original image'));
+        reader.readAsDataURL(originalBlob.current!);
       });
       const result = await api.compare(originalData, rendered);
       setCompareMetrics(result.metrics);

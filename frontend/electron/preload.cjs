@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('desktopApi', {
   setTheme: (theme) => ipcRenderer.invoke('desktop:setTheme', theme),
   saveText: (options) => ipcRenderer.invoke('desktop:saveText', options),
   saveBinary: (options, data) => ipcRenderer.invoke('desktop:saveBinary', options, data),
+  chooseSavePath: (options) => ipcRenderer.invoke('desktop:chooseSavePath', options),
+  writeBinary: (filePath, data) => ipcRenderer.invoke('desktop:writeBinary', filePath, data),
   on: (channel, callback) => {
     if (!['menu:vectorize', 'menu:stop', 'menu:new-project', 'menu:open-image'].includes(channel)) {
       return () => undefined;

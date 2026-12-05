@@ -154,6 +154,13 @@ export const api = {
     render: (rig: HeadRig) =>
       request<HeadRenderResult>('/head/render', json('POST')({ rig })),
   },
+  imageBlob: (imageId: string) =>
+    fetch(`${BASE}/images/${encodeURIComponent(imageId)}/file`, {
+      headers: apiToken() ? { Authorization: `Bearer ${apiToken()}` } : {},
+    }).then(async (response) => {
+      if (!response.ok) throw new ApiError('Could not load the original image', response.status);
+      return response.blob();
+    }),
   exportFile: (
     svg: string,
     format: string,

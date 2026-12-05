@@ -372,6 +372,25 @@ function registerIpc() {
     await fsp.writeFile(result.filePath, Buffer.from(data));
     return result.filePath;
   });
+
+  // Dialog-first save flow: the renderer asks for a path (with the full format
+  // list), encodes the chosen format, then writes the bytes here.
+  ipcMain.handle('desktop:chooseSavePath', async (_event, options) => {
+    const { defaultName = 'vector-studio.svg', filters = [] } = options || {};
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save file',
+      defaultPath: defaultName,
+      filters: filters.length ? filters : [{ name: 'All files', extensions: ['*'] }],
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+    return { canceled: false, filePath: result.filePath };
+  });
+
+  ipcMain.handle('desktop:writeBinary', async (_event, filePath, data) => {
+    if (typeof filePath !== 'string' || !filePath) throw new Error('A target file path is required');
+    await fsp.writeFile(filePath, Buffer.from(data));
+    return filePath;
+  });
 }
 
 function createWindow() {

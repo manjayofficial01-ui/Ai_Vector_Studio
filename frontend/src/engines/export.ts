@@ -1,11 +1,26 @@
 import { buildPreviewSvg } from './incrementalSvg';
 import type { ReplayFrame } from './replay';
 
+/** Desktop save dialogs get a type filter for the file's own extension. */
+function filtersForFilename(filename: string): Array<{ name: string; extensions: string[] }> {
+  const extension = (filename.split('.').pop() || '').toLowerCase();
+  if (!extension || extension === filename.toLowerCase()) return [{ name: 'All files', extensions: ['*'] }];
+  return [
+    { name: `${extension.toUpperCase()} file (*.${extension})`, extensions: [extension] },
+    { name: 'All files', extensions: ['*'] },
+  ];
+}
+
 export function download(blob: Blob, filename: string): void {
   if (window.desktopApi) {
     void blob
       .arrayBuffer()
-      .then((buffer) => window.desktopApi!.saveBinary({ defaultName: filename }, new Uint8Array(buffer)))
+      .then((buffer) =>
+        window.desktopApi!.saveBinary(
+          { defaultName: filename, filters: filtersForFilename(filename) },
+          new Uint8Array(buffer),
+        ),
+      )
       .catch(() => undefined);
     return;
   }
@@ -110,7 +125,7 @@ export async function canvasDataUrl(
   return canvas.toDataURL('image/png');
 }
 
-async function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+export async function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('Encoding failed'))),

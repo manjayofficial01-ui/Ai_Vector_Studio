@@ -11,10 +11,9 @@ import {
 } from 'lucide-react';
 import { Button, IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
-import { copyText, downloadExportResult, downloadText, exportRaster, type RasterFormat } from '../engines/export';
-import { exportLayeredPsd } from '../engines/psd';
+import { copyText, downloadText } from '../engines/export';
+import { saveExport } from '../engines/saveAs';
 import { api } from '../api/client';
-import { COLOR } from '../styles/colorTokens';
 
 interface Props {
   onNewProject: () => void;
@@ -44,8 +43,6 @@ const EXPORT_ITEMS: Array<[string, string]> = [
   ['project', 'Project JSON'],
 ];
 
-const SERVER_FORMATS = new Set(['svg', 'svg-browser', 'svg-editor', 'svg-compact', 'svgz', 'pdf', 'eps', 'dxf', 'ase', 'raw', 'project']);
-const RASTER_KINDS = new Set(['webp', 'tiff', 'bmp', 'ico']);
 const LABELS: Record<string, string> = Object.fromEntries(EXPORT_ITEMS);
 
 /** Short name for toasts: "SVG — original" -> "SVG". */
@@ -122,83 +119,30 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
       notify('warning', 'Generate a vector document first');
       return;
     }
-    setExporting(true);
-    try {
-      if (kind === 'copy') {
+    if (kind === 'copy') {
+      try {
         await copyText(document);
         notify('success', 'SVG source copied');
-        return;
+      } catch (error) {
+        notify('error', (error as Error).message);
       }
-      if (SERVER_FORMATS.has(kind)) {
-        const result = await api.exportFile(
-          document,
-          kind,
-          {
-            id: project?.id,
-            title: project?.title,
-            imageId: image?.id,
-          },
-          generation?.id,
-        );
-        const extension = result.filename.includes('.') ? result.filename.split('.').pop() : kind;
-        downloadExportResult(result, `${baseName}.${extension}`);
-        notify('success', `${nameOf(kind)} exported`);
-        return;
-      }
-      if (kind === 'png') {
-        await exportRaster(document, `${baseName}.png`, { width: 2048, height: 2048, format: 'png' });
-        notify('success', `${nameOf(kind)} exported at 2048px`);
-        return;
-      }
-      if (kind === 'jpeg') {
-        await exportRaster(document, `${baseName}.jpg`, {
-          width: 2048,
-          height: 2048,
-          format: 'jpeg',
-          background: COLOR.neutral50,
-          quality: 0.92,
-        });
-        notify('success', `${nameOf(kind)} exported at 2048px`);
-        return;
-      }
-      if (kind === 'psd') {
-        try {
-          const layerCount = await exportLayeredPsd(document, `${baseName}.psd`, {
-            width: 2048,
-            height: 2048,
-            dpi: 300,
-            onProgress: (done, total) => setExportProgress(`Layer ${Math.min(done + 1, total)}/${total}`),
-          });
-          if (layerCount !== null) {
-            notify('success', `PSD exported at 2048px (${layerCount} layer${layerCount === 1 ? '' : 's'})`);
-            return;
-          }
-        } catch {
-          // No separable layers or rasterization failed — fall through to flat.
-        }
-        await exportRaster(document, `${baseName}.psd`, {
-          width: 2048,
-          height: 2048,
-          format: 'psd',
-          dpi: 300,
-        });
-        notify('success', 'PSD exported at 2048px (flattened)');
-        return;
-      }
-      if (RASTER_KINDS.has(kind)) {
-        const size = kind === 'ico' ? { width: 256, height: 256 } : { width: 2048, height: 2048 };
-        await exportRaster(document, `${baseName}.${kind}`, {
-          ...size,
-          format: kind as RasterFormat,
-          // 24-bit BMP has no alpha channel; JPEG/WebP flatten too. TIFF
-          // and ICO keep the transparent background.
-          background: kind === 'bmp' ? COLOR.neutral50 : undefined,
-          dpi: 300,
-          quality: 0.92,
-        });
-        notify('success', `${nameOf(kind)} exported at ${size.width}px`);
-        return;
-      }
+      return;
+    }
+    setExporting(true);
+    try {
+      const outcome = await saveExport(document, kind, baseName, {
+        project: { id: project?.id, title: project?.title, imageId: image?.id },
+        generationId: generation?.id,
+        onProgress: (done, total) => setExportProgress(`Layer ${Math.min(done + 1, total)}/${total}`),
+      });
+      if (outcome.canceled) return;
+      const detail =
+        kind === 'psd'
+          ? outcome.note?.startsWith('layered:')
+            ? ` (${outcome.note.slice('layered:'.length)} layers)`
+            : ' (flattened)'
+          : '';
+      notify('success', `${nameOf(kind)} saved as ${outcome.filename}${detail}`);
     } catch (error) {
       notify('error', (error as Error).message);
     } finally {

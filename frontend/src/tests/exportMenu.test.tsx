@@ -98,10 +98,18 @@ describe('export menu contract', () => {
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'SVG — original' }));
     await waitFor(() => expect(saveBinary).toHaveBeenCalled());
-    expect(saveBinary.mock.calls[0][0]).toEqual({ defaultName: 'sunrise-logo.svg' });
+    expect(saveBinary.mock.calls[0][0]).toEqual({
+      defaultName: 'sunrise-logo.svg',
+      filters: [
+        { name: 'SVG file (*.svg)', extensions: ['svg'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
     // Toast text lives in App.tsx; the TopBar-only render still records it in the store.
     await waitFor(() =>
-      expect(useStudio.getState().notifications.some((n) => n.message === 'SVG exported')).toBe(true),
+      expect(
+        useStudio.getState().notifications.some((n) => n.message === 'SVG saved as sunrise-logo.svg'),
+      ).toBe(true),
     );
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
@@ -128,5 +136,50 @@ describe('export menu contract', () => {
       expect(useStudio.getState().notifications.some((n) => n.kind === 'error' && n.message === 'boom')).toBe(true),
     );
     expect((screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('uses the native save dialog with every format and honors the chosen type', async () => {
+    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:\\art\\poster.pdf' }));
+    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:\\art\\poster.pdf');
+    (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary, chooseSavePath, writeBinary };
+    exportFile.mockResolvedValue({ content: 'JVBERi0=', mime: 'application/pdf', filename: 'vector-studio.pdf', encoding: 'base64' });
+    renderTopBar();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'SVG — original' }));
+    await waitFor(() => expect(writeBinary).toHaveBeenCalled());
+    // The dialog lists every format (15 + All files) with the requested one first.
+    const filters = (chooseSavePath.mock.calls[0][0] as unknown as { filters: Array<{ name: string }> }).filters;
+    expect(filters[0].name).toContain('SVG');
+    expect(filters).toHaveLength(16);
+    expect(filters[filters.length - 1].name).toBe('All files');
+    // Changing "Save as type" to PDF re-encodes as PDF.
+    expect(exportFile.mock.calls[0][1]).toBe('pdf');
+    expect(writeBinary.mock.calls[0][0]).toBe('C:\\art\\poster.pdf');
+  });
+
+  it('never saves an extension-less file when the dialog path has no extension', async () => {
+    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: false, filePath: 'C:\\art\\poster' }));
+    const writeBinary = vi.fn(async (..._args: unknown[]) => 'C:\\art\\poster.svg');
+    (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary, chooseSavePath, writeBinary };
+    exportFile.mockResolvedValue({ content: '<svg/>', mime: 'image/svg+xml', filename: 'vector-studio.svg' });
+    renderTopBar();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'SVG — original' }));
+    await waitFor(() => expect(writeBinary).toHaveBeenCalled());
+    expect(writeBinary.mock.calls[0][0]).toBe('C:\\art\\poster.svg');
+  });
+
+  it('stays quiet when the dialog is canceled', async () => {
+    const chooseSavePath = vi.fn(async (..._args: unknown[]) => ({ canceled: true }));
+    const writeBinary = vi.fn(async (..._args: unknown[]) => 'x');
+    (window as unknown as { desktopApi?: unknown }).desktopApi = { saveBinary, chooseSavePath, writeBinary };
+    exportFile.mockResolvedValue({ content: '<svg/>', mime: 'image/svg+xml', filename: 'vector-studio.svg' });
+    renderTopBar();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'SVG — original' }));
+    await waitFor(() => expect(chooseSavePath).toHaveBeenCalled());
+    expect(writeBinary).not.toHaveBeenCalled();
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(useStudio.getState().notifications.some((n) => n.message.includes('saved'))).toBe(false);
   });
 });
