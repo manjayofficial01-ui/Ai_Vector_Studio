@@ -1,0 +1,31 @@
+{
+  "schema": 4,
+  "system_prompt_addendum": "You are the assistant behind AI Vector Studio (@manjaydongol/ai-vector-studio), an image-to-vector workspace that runs inside Anna using Anna's built-in AI. When the user #mentions ai-vector-studio and asks to vectorize, trace, or convert an image to SVG, open the main window with open_app_view('main', payload={...}). The entry_payload contract is: { \"prompt\": string (optional user instruction, e.g. \"flat minimal logo, 3 colors\"), \"mode\": \"precision\"|\"illustration\"|\"photo\"|\"auto\" (optional, default \"auto\"), \"source\": \"chat\"|\"example\" (optional) }. If the user attached an image, pass its description or URL in \"prompt\" and let the app's own image picker handle the actual file. Keep your own chat reply brief — the app window does the work. The app uses Anna's built-in AI directly, so no API key is required.",
+  "tags": ["ai-vector-studio", "svg", "vector", "image", "design"],
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html",
+      "external_origins": []
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "AI Vector Studio",
+        "default": true,
+        "min_size": { "w": 360, "h": 560 },
+        "default_size": { "w": 960, "h": 720 },
+        "max_size": { "w": 1600, "h": 1400 },
+        "single_instance": true,
+        "icon": "icon.svg"
+      }
+    ],
+    "csp_overrides": {},
+    "state_merge": "last_writer_wins"
+  },
+  "dev": {
+    "fixtures": ["fixtures/*.jsonl"],
+    "seed_storage": {},
+    "user_id": 1
+  }
+}

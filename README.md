@@ -9,6 +9,8 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 
 > **Try it online:** [ai-vector-studio-web.vercel.app](https://ai-vector-studio-web.vercel.app) — the full workspace running in your browser. It defaults to an **OpenAI-compatible provider**: add your own base URL, model and API key in **Settings**, then vectorize. The built-in deterministic tracer remains available as a no-key fallback. The hosted demo uses ephemeral storage, so projects, uploads and provider settings are not persisted across function restarts. For durable data, run the desktop app or the self-hosted stack.
 
+> **On Anna:** [`@manjaydongol/ai-vector-studio`](https://anna.partners/developer) is the Anna-native edition in [`anna-app/`](anna-app/). It runs inside Anna with **no API key** — image-to-SVG uses Anna's built-in AI through `anna.llm.complete`, with editable source, export and durable Anna storage. The initial v0.1.0 release is in review.
+
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
 
 ## Screenshots

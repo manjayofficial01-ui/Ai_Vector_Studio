@@ -1,0 +1,123 @@
+:root {
+  --bg: #0e1116;
+  --panel: #161b22;
+  --panel-2: #1c232d;
+  --border: #2b3543;
+  --text: #e8edf4;
+  --muted: #93a1b5;
+  --accent: #6ea8fe;
+  --accent-2: #b083f0;
+  --ok: #56d39a;
+  --warn: #f0b65a;
+  --err: #ff7b72;
+  --radius: 12px;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f5f7fa;
+  --panel: #ffffff;
+  --panel-2: #f0f3f8;
+  --border: #d9e0ea;
+  --text: #16202e;
+  --muted: #61708a;
+  --accent: #2563eb;
+  --accent-2: #7c3aed;
+  --ok: #0f9d63;
+  --warn: #b26a00;
+  --err: #d12f3e;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); font-size: 11px; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  background: var(--panel); position: sticky; top: 0; z-index: 2;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { font-size: 22px; color: var(--accent); }
+.brand-name { font-weight: 650; font-size: 14px; letter-spacing: .01em; }
+.brand-sub { font-size: 10px; color: var(--muted); }
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.badge { font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.badge.durable { color: var(--ok); border-color: var(--ok); }
+.badge.failed { color: var(--err); border-color: var(--err); }
+.icon-btn, .ghost-btn, .primary-btn, .link-btn {
+  font: inherit; cursor: pointer; border-radius: 8px; transition: .15s ease;
+}
+.icon-btn { background: transparent; border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; }
+.ghost-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 7px 10px; }
+.primary-btn { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: 0; color: #fff; padding: 9px 12px; font-weight: 600; width: 100%; }
+.primary-btn:disabled, .ghost-btn:disabled { opacity: .45; cursor: not-allowed; }
+.link-btn { background: none; border: 0; color: var(--accent); padding: 2px 0; }
+.icon-btn:hover, .ghost-btn:hover:not(:disabled) { border-color: var(--accent); }
+
+.workspace { flex: 1; display: grid; grid-template-columns: 300px 1fr; gap: 0; min-height: 0; }
+.panel { min-width: 0; }
+.panel.left { border-right: 1px solid var(--border); background: var(--panel); overflow-y: auto; }
+.panel.right { display: flex; flex-direction: column; background: var(--bg); }
+.panel-block { padding: 14px; border-bottom: 1px solid var(--border); }
+.panel-block h2 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+.field-label { display: block; margin: 10px 0 4px; font-size: 11px; color: var(--muted); }
+select, textarea {
+  width: 100%; background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px; font: inherit; resize: vertical;
+}
+textarea { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
+
+.dropzone {
+  border: 1px dashed var(--border); border-radius: var(--radius);
+  padding: 18px 10px; text-align: center; cursor: pointer; background: var(--panel-2);
+}
+.dropzone:hover, .dropzone.drag { border-color: var(--accent); }
+.dropzone p { margin: 4px 0; }
+.drop-icon { font-size: 22px; color: var(--accent); }
+.source-preview { margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
+.source-preview img { max-height: 130px; object-fit: contain; align-self: center; border-radius: 8px; }
+#sampleBtn { width: 100%; margin-top: 10px; }
+.status { margin: 8px 0 0; font-size: 11px; color: var(--muted); min-height: 16px; }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--err); }
+
+.tabs { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--border); background: var(--panel); }
+.tab { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 8px 12px; cursor: pointer; font: inherit; }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.tab-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px; }
+.canvas-wrap {
+  flex: 1; min-height: 260px; display: grid; place-items: center;
+  background-color: var(--panel-2);
+  background-image: linear-gradient(45deg, rgba(128,128,128,.08) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128,128,128,.08) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128,128,128,.08) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128,128,128,.08) 75%);
+  background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+}
+.canvas-wrap img { max-width: 96%; max-height: 96%; object-fit: contain; }
+.empty-state { text-align: center; color: var(--muted); }
+.empty-icon { font-size: 34px; color: var(--border); }
+.result-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 4px; }
+.cert { font-size: 10px; color: var(--muted); padding: 4px 0; }
+#panel-code { padding-bottom: 12px; }
+#codeEditor { flex: 1; min-height: 260px; }
+.saved-list { display: flex; flex-direction: column; gap: 6px; }
+.saved-item { display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+.saved-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.saved-item button { font-size: 10px; }
+
+@media (max-width: 680px) {
+  .workspace { grid-template-columns: 1fr; }
+  .panel.left { border-right: 0; border-bottom: 1px solid var(--border); }
+  .panel.right { min-height: 520px; }
+}

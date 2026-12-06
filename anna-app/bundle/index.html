@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Vector Studio</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div id="root">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">◈</span>
+          <div>
+            <div class="brand-name">AI Vector Studio</div>
+            <div class="brand-sub">powered by Anna's AI</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <span class="badge" id="storageBadge">session</span>
+          <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel left" aria-label="Input and settings">
+          <div class="panel-block">
+            <h2>Source image</h2>
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop or choose an image">
+              <div class="drop-icon">⬆</div>
+              <p><strong>Drop an image</strong> or click to browse</p>
+              <p class="muted">PNG · JPEG · WebP · GIF · BMP</p>
+              <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden />
+            </div>
+            <div class="source-preview hidden" id="sourcePreviewWrap">
+              <img id="sourcePreview" alt="Source image preview" />
+              <button class="link-btn" id="clearImage">Remove</button>
+            </div>
+            <button class="ghost-btn" id="sampleBtn">Use a sample shape</button>
+          </div>
+
+          <div class="panel-block">
+            <h2>Vectorize</h2>
+            <label class="field-label" for="mode">Mode</label>
+            <select id="mode">
+              <option value="auto">Auto</option>
+              <option value="precision">Precision trace</option>
+              <option value="illustration">Illustration</option>
+              <option value="photo">Photo-like</option>
+            </select>
+            <label class="field-label" for="prompt">Instruction</label>
+            <textarea id="prompt" rows="3" placeholder="e.g. flat minimal logo, 3 colors, smooth curves"></textarea>
+            <button class="primary-btn" id="generateBtn" disabled>Generate SVG</button>
+            <p class="status" id="status">Choose an image to begin.</p>
+          </div>
+
+          <div class="panel-block saved-block">
+            <h2>Saved outputs</h2>
+            <div id="savedList" class="saved-list"><p class="muted">None yet.</p></div>
+          </div>
+        </section>
+
+        <section class="panel right" aria-label="Result">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="preview" role="tab" aria-selected="true">Preview</button>
+            <button class="tab" data-tab="code" role="tab" aria-selected="false">Code</button>
+          </div>
+          <div class="tab-panel" id="panel-preview">
+            <div class="canvas-wrap" id="canvasWrap">
+              <div class="empty-state" id="emptyState">
+                <div class="empty-icon">◇</div>
+                <p>Your vector will appear here.</p>
+              </div>
+              <img id="svgPreview" class="hidden" alt="Generated SVG preview" />
+            </div>
+            <div class="result-actions">
+              <button class="ghost-btn" id="copyBtn" disabled>Copy SVG</button>
+              <button class="ghost-btn" id="downloadBtn" disabled>Download SVG</button>
+              <button class="ghost-btn" id="chatBtn" disabled>Share to chat</button>
+              <button class="ghost-btn" id="saveBtn" disabled>Save output</button>
+            </div>
+            <div class="cert" id="cert"></div>
+          </div>
+          <div class="tab-panel hidden" id="panel-code">
+            <textarea id="codeEditor" spellcheck="false" aria-label="SVG source code"></textarea>
+            <div class="result-actions">
+              <button class="primary-btn" id="applyBtn" disabled>Apply changes</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
