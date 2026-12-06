@@ -5,8 +5,9 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Version](https://img.shields.io/badge/version-0.3.8-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+[![Live demo](https://img.shields.io/badge/live-demo-0b7285)](https://ai-vector-studio-web.vercel.app)
 
-> **Try it online:** [ai-vector-studio-web.vercel.app](https://ai-vector-studio-web.vercel.app) — the full workspace running in your browser with the built-in deterministic tracer. The hosted demo uses ephemeral storage, so projects, uploads and provider settings are not persisted across function restarts. For private providers and durable data, run the desktop app or the self-hosted stack.
+> **Try it online:** [ai-vector-studio-web.vercel.app](https://ai-vector-studio-web.vercel.app) — the full workspace running in your browser. It defaults to an **OpenAI-compatible provider**: add your own base URL, model and API key in **Settings**, then vectorize. The built-in deterministic tracer remains available as a no-key fallback. The hosted demo uses ephemeral storage, so projects, uploads and provider settings are not persisted across function restarts. For durable data, run the desktop app or the self-hosted stack.
 
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
 
@@ -212,6 +213,7 @@ Production environment variables:
 |---|---|
 | `API_TOKEN` | Server-side API token required by `SecurityMiddleware` |
 | `VITE_PUBLIC_API_TOKEN` | Same token, injected into the browser build for the public demo |
+| `VITE_HOSTED_DEMO` | Set to `true` to select the OpenAI-compatible provider by default |
 | `DATA_DIR` | Writable data root — use `/tmp/...` on serverless |
 | `ALLOWED_ORIGINS` | JSON array of allowed browser origins |
 

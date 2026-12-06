@@ -28,6 +28,19 @@ const EMPTY_FORM = {
   preprocessing_profile: 'reference',
 };
 
+function formForProvider(provider: Provider) {
+  return {
+    name: provider.name,
+    type: provider.type as Provider['type'],
+    base_url: provider.base_url ?? '',
+    model_id: provider.model_id,
+    api_key: '',
+    timeout_seconds: provider.timeout_seconds ?? 120,
+    system_prompt: provider.system_prompt ?? '',
+    preprocessing_profile: provider.preprocessing_profile,
+  };
+}
+
 const CAPABILITY_LABELS: Array<[keyof Capabilities, string]> = [
   ['streaming', 'streaming'],
   ['continuation', 'continuation'],
@@ -78,6 +91,22 @@ export function SettingsDialog({ open, onClose }: Props) {
       void api.listProviders().then(setProviders).catch((error) => notify('error', (error as Error).message));
     }
   }, [open, setProviders, notify]);
+
+  // Open directly on the provider currently used by the workspace, so the
+  // hosted demo's default OpenAI-compatible provider is ready to configure.
+  const autoSelected = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      autoSelected.current = false;
+      return;
+    }
+    if (autoSelected.current) return;
+    const active = providers.find((provider) => provider.id === providerId);
+    if (!active) return;
+    autoSelected.current = true;
+    setEditing(active.id);
+    setForm(formForProvider(active));
+  }, [open, providers, providerId]);
 
   const fetchModels = useCallback(async () => {
     const base = form.base_url.trim();
@@ -160,16 +189,7 @@ export function SettingsDialog({ open, onClose }: Props) {
     setConfirmDelete(false);
     setModels([]);
     setDiscoverError(null);
-    setForm({
-      name: provider.name,
-      type: provider.type as Provider['type'],
-      base_url: provider.base_url ?? '',
-      model_id: provider.model_id,
-      api_key: '',
-      timeout_seconds: provider.timeout_seconds ?? 120,
-      system_prompt: provider.system_prompt ?? '',
-      preprocessing_profile: provider.preprocessing_profile,
-    });
+    setForm(formForProvider(provider));
     setTestResult(null);
   };
 

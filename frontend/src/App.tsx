@@ -132,7 +132,12 @@ export default function App() {
         next.setProviders(providers);
         if (projects.length) next.setProject(projects[0]);
         if (!next.providerId && providers.length) {
+          const hostedDefault =
+            import.meta.env.VITE_HOSTED_DEMO === 'true'
+              ? providers.find((item) => item.type === 'openai-compatible')
+              : undefined;
           const preferred =
+            hostedDefault ??
             providers.find((item) => item.type === 'local-tracer') ??
             providers.find((item) => !item.capabilities.mock) ??
             providers[0];

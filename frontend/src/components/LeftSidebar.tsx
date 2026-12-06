@@ -753,6 +753,9 @@ export function LeftSidebar({ onFile, onVectorize, onStop, onResume }: Props) {
             </IconButton>
           </div>
           {!providerId && <p className="text-micro text-warning">Configure a model in Settings to vectorize.</p>}
+          {active?.type === 'openai-compatible' && !active.api_key_masked && !active.api_key_env && (
+            <p className="text-micro text-warning">Add your API key in Settings to use this provider.</p>
+          )}
           {busy && (
             <div className="flex items-center justify-between text-micro text-muted">
               <span className="flex items-center gap-1"><Layers3 size={16} strokeWidth={1.75} /> take {stats.take}</span>

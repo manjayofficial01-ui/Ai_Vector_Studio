@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from app.config import settings
+from app.config import is_hosted, settings
 from app.db import repository as repo
 from app.engines.providers.base import validate_provider_url
 from app.models.schemas import Capabilities
@@ -124,6 +124,28 @@ async def bootstrap_builtin_providers() -> None:
             }
         )
         logger.info("Bootstrapped built-in Local Precision Tracer provider")
+
+    # The public web workspace defaults to an OpenAI-compatible provider. The
+    # built-in tracer stays available as a no-key fallback in the model picker.
+    if is_hosted() and not any(p.type == "openai-compatible" for p in existing):
+        from app.engines.providers.openai_compatible import OpenAICompatibleProvider
+
+        caps = OpenAICompatibleProvider({}).capabilities().model_dump(mode="json")
+        await repo.create_provider(
+            {
+                "name": "OpenAI-compatible (add your API key in Settings)",
+                "type": "openai-compatible",
+                "base_url": "https://api.openai.com/v1",
+                "model_id": "gpt-4o-mini",
+                "api_key": None,
+                "api_key_env": None,
+                "timeout_seconds": float(settings.provider_timeout_seconds),
+                "preprocessing_profile": "aspect",
+                "capabilities": caps,
+                "extra": {"source": "web-demo-default"},
+            }
+        )
+        logger.info("Bootstrapped OpenAI-compatible web provider")
 
     # xKiro chat VLMs previously defaulted to 2048² gray-127 square padding, which
     # distorted non-square viewBoxes; upgrade bootstrapped rows to aspect-fit.
