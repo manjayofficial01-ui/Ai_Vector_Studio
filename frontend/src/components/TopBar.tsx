@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ChevronDown,
   CircleHelp,
   Copy,
   Download,
@@ -9,7 +8,7 @@ import {
   Settings2,
   Sun,
 } from 'lucide-react';
-import { Button, IconButton, StatusDot } from './ui';
+import { IconButton, StatusDot } from './ui';
 import { useStudio } from '../store/useStudio';
 import { copyText } from '../engines/export';
 import { saveExport } from '../engines/saveAs';
@@ -21,29 +20,27 @@ interface Props {
   onOpenHelp: () => void;
 }
 
-const EXPORT_ITEMS: Array<[string, string]> = [
-  ['copy', 'Copy SVG source'],
-  ['svg', 'SVG — original'],
-  ['svg-browser', 'SVG — browser optimized'],
-  ['svg-editor', 'SVG — design editor'],
-  ['svg-compact', 'SVG — compact'],
-  ['svgz', 'SVGZ — compressed'],
-  ['dxf', 'DXF — CAD / laser (mm)'],
-  ['ase', 'ASE — Adobe swatches'],
-  ['eps', 'EPS — PostScript vector'],
-  ['pdf', 'PDF — true vector'],
-  ['png', 'PNG — 2048px'],
-  ['jpeg', 'JPEG — 2048px'],
-  ['webp', 'WebP — web raster'],
-  ['tiff', 'TIFF — print (300 DPI)'],
-  ['bmp', 'BMP — uncompressed'],
-  ['psd', 'PSD — Photoshop (layered)'],
-  ['ico', 'ICO — favicon 256px'],
-  ['raw', 'Raw generation text'],
-  ['project', 'Project JSON'],
-];
-
-const LABELS: Record<string, string> = Object.fromEntries(EXPORT_ITEMS);
+const LABELS: Record<string, string> = {
+  copy: 'Copy SVG source',
+  svg: 'SVG — original',
+  'svg-browser': 'SVG — browser optimized',
+  'svg-editor': 'SVG — design editor',
+  'svg-compact': 'SVG — compact',
+  svgz: 'SVGZ — compressed',
+  dxf: 'DXF — CAD / laser (mm)',
+  ase: 'ASE — Adobe swatches',
+  eps: 'EPS — PostScript vector',
+  pdf: 'PDF — true vector',
+  png: 'PNG — 2048px',
+  jpeg: 'JPEG — 2048px',
+  webp: 'WebP — web raster',
+  tiff: 'TIFF — print (300 DPI)',
+  bmp: 'BMP — uncompressed',
+  psd: 'PSD — Photoshop (layered)',
+  ico: 'ICO — favicon 256px',
+  raw: 'Raw generation text',
+  project: 'Project JSON',
+};
 
 /** Short name for toasts: "SVG — original" -> "SVG". */
 function nameOf(kind: string): string {
@@ -69,11 +66,9 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
     image,
     generation,
   } = useStudio();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const downloadRef = useRef<HTMLButtonElement | null>(null);
 
   const active = providers.find((provider) => provider.id === providerId);
   const document = finalSvg || previewSvg;
@@ -86,36 +81,20 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
 
   const baseName = slugify(project?.title) || 'vector-studio';
 
-  /** Close the menu; keyboard dismissals return focus to the trigger. */
-  const closeMenu = (restoreFocus: boolean): void => {
-    setMenuOpen(false);
-    if (restoreFocus) triggerRef.current?.focus();
-  };
-
-  // Outside pointerdown dismisses the menu. No mouseleave: a stray pointer
-  // movement must not take the menu away mid-travel, and touch has no mouseleave.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: PointerEvent): void => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) closeMenu(false);
-    };
-    window.document.addEventListener('pointerdown', onPointerDown);
-    return () => window.document.removeEventListener('pointerdown', onPointerDown);
-  }, [menuOpen]);
-
   /** The trigger re-enables on the next paint; focus after that. */
   const focusTriggerLater = (): void => {
-    setTimeout(() => triggerRef.current?.focus(), 0);
+    setTimeout(() => downloadRef.current?.focus(), 0);
   };
 
   const quickDownload = async () => {
     if (!document) return;
     setExporting(true);
     try {
-      // The quick button must offer the same "Save as type" list as the menu.
+      // The quick button offers the full "Save as type" list in the native save dialog.
       const outcome = await saveExport(document, 'svg', baseName, {
         project: { id: project?.id, title: project?.title, imageId: image?.id },
         generationId: generation?.id,
+        onProgress: (done, total) => setExportProgress(`Layer ${Math.min(done + 1, total)}/${total}`),
       });
       if (!outcome.canceled) notify('success', `${nameOf(outcome.format)} saved as ${outcome.filename}`);
     } catch (error) {
@@ -127,42 +106,16 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
     }
   };
 
-  const runExport = async (kind: string) => {
-    closeMenu(false);
+  const copySvg = async () => {
     if (!document) {
       notify('warning', 'Generate a vector document first');
       return;
     }
-    if (kind === 'copy') {
-      try {
-        await copyText(document);
-        notify('success', 'SVG source copied');
-      } catch (error) {
-        notify('error', (error as Error).message);
-      }
-      return;
-    }
-    setExporting(true);
     try {
-      const outcome = await saveExport(document, kind, baseName, {
-        project: { id: project?.id, title: project?.title, imageId: image?.id },
-        generationId: generation?.id,
-        onProgress: (done, total) => setExportProgress(`Layer ${Math.min(done + 1, total)}/${total}`),
-      });
-      if (outcome.canceled) return;
-      const detail =
-        outcome.format === 'psd'
-          ? outcome.note?.startsWith('layered:')
-            ? ` (${outcome.note.slice('layered:'.length)} layers)`
-            : ' (flattened)'
-          : '';
-      notify('success', `${nameOf(outcome.format)} saved as ${outcome.filename}${detail}`);
+      await copyText(document);
+      notify('success', 'SVG source copied');
     } catch (error) {
       notify('error', (error as Error).message);
-    } finally {
-      setExporting(false);
-      setExportProgress(null);
-      focusTriggerLater();
     }
   };
 
@@ -205,60 +158,17 @@ export function TopBar({ onNewProject, onOpenSettings, onOpenHelp }: Props) {
           </select>
         </div>
 
-        <div className="relative" ref={menuRef}>
-          <Button
-            ref={triggerRef}
-            aria-label="Export"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-busy={exporting}
-            onClick={() => setMenuOpen((open) => !open)}
-            icon={<Download size={16} strokeWidth={1.75} />}
-            disabled={!document || exporting}
-          >
-            <span className="max-md:hidden">{exporting && exportProgress ? exportProgress : 'Export'}</span>
-            <ChevronDown size={16} strokeWidth={1.75} className="max-md:hidden" />
-          </Button>
-          {menuOpen && (
-            <div
-              role="menu"
-              aria-label="Export formats"
-              className="absolute right-0 top-10 z-30 max-h-[70vh] w-56 overflow-y-auto rounded-md border border-control bg-surface p-1 shadow-e2"
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  closeMenu(true);
-                  return;
-                }
-                if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-                event.preventDefault();
-                const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-                const current = items.indexOf(window.document.activeElement as HTMLButtonElement);
-                const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-                  : event.key === 'ArrowDown' ? (current + 1) % items.length
-                  : (current - 1 + items.length) % items.length;
-                items[next]?.focus();
-              }}
-            >
-              {EXPORT_ITEMS.map(([kind, label], index) => (
-                <button
-                  key={kind}
-                  role="menuitem"
-                  autoFocus={index === 0}
-                  type="button"
-                  onClick={() => void runExport(kind)}
-                  className="flex h-8 w-full items-center rounded-sm px-2 text-left text-dense text-ink hover:bg-surface-hover"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <IconButton label="Copy SVG" className="max-md:hidden" onClick={() => void runExport('copy')} disabled={!document}>
+        <IconButton label="Copy SVG" onClick={() => void copySvg()} disabled={!document}>
           <Copy size={16} strokeWidth={1.75} />
         </IconButton>
-        <IconButton label="Download SVG" className="max-md:hidden" onClick={() => void quickDownload()} disabled={!document}>
+        <IconButton
+          ref={downloadRef}
+          label="Download SVG"
+          aria-busy={exporting}
+          title={exporting && exportProgress ? exportProgress : 'Download SVG'}
+          onClick={() => void quickDownload()}
+          disabled={!document || exporting}
+        >
           <Download size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton label="Settings" onClick={onOpenSettings}>

@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   Maximize2,
   Minus,
+  PenTool,
   Plus,
   RotateCcw,
   Scan,
@@ -31,6 +32,7 @@ export function PreviewPane() {
     toggleCheckerboard,
     splitView,
     status,
+    setTab,
   } = useStudio();
   const { headRig, busy: headBusy, ensureRig, renderRig } = useHeadController();
   const [panMode, setPanMode] = useState(false);
@@ -122,6 +124,16 @@ export function PreviewPane() {
         <IconButton label="Head pose controls" active={headBarOpen} onClick={() => void toggleHeadBar()}>
           <SlidersHorizontal size={16} strokeWidth={1.75} />
         </IconButton>
+        {source && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<PenTool size={15} strokeWidth={1.75} />}
+            onClick={() => setTab('edit')}
+          >
+            Edit vector
+          </Button>
+        )}
         <span className="ml-auto text-micro text-muted">
           {status === 'generating' ? 'live preview · sanitized' : source ? 'final document' : ''}
         </span>

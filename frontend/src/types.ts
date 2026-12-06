@@ -337,7 +337,7 @@ export interface HeadRenderResult {
   warnings: string[];
 }
 
-export type WorkspaceTab = 'preview' | 'code' | 'replay' | 'compare' | 'head';
+export type WorkspaceTab = 'preview' | 'edit' | 'code' | 'replay' | 'compare' | 'head';
 export type AppStatus =
   | 'empty'
   | 'image-loaded'

@@ -44,9 +44,13 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
 }
 
-export function IconButton({ label, active = false, className = '', children, ...rest }: IconButtonProps) {
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, active = false, className = '', children, ...rest },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type="button"
       title={label}
       aria-label={label}
@@ -61,7 +65,7 @@ export function IconButton({ label, active = false, className = '', children, ..
       {children}
     </button>
   );
-}
+});
 
 export function Panel({ title, action, children, className = '' }: {
   title: string;

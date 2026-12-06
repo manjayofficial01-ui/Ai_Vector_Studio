@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Code2, Columns2, GitCompareArrows, Menu, PanelRight, PlayCircle, Skull, X } from 'lucide-react';
+import { Code2, Columns2, GitCompareArrows, Menu, PanelRight, PenTool, PlayCircle, Skull, X } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { LeftSidebar } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
 import { StatusBar } from './components/StatusBar';
 import { PreviewPane } from './components/PreviewPane';
 
+const EditPane = lazy(() => import('./components/EditPane').then((module) => ({ default: module.EditPane })));
 const CodePane = lazy(() => import('./components/CodePane').then((module) => ({ default: module.CodePane })));
 const ReplayPane = lazy(() => import('./components/ReplayPane').then((module) => ({ default: module.ReplayPane })));
 const ComparePane = lazy(() => import('./components/ComparePane').then((module) => ({ default: module.ComparePane })));
@@ -40,6 +41,7 @@ function maxUploadBytes(): Promise<number> {
 
 const TABS: Array<[WorkspaceTab, string, ReactNode]> = [
   ['preview', 'Preview', <PlayCircle size={16} strokeWidth={1.75} />],
+  ['edit', 'Edit', <PenTool size={16} strokeWidth={1.75} />],
   ['code', 'Code', <Code2 size={16} strokeWidth={1.75} />],
   ['replay', 'Replay', <Columns2 size={16} strokeWidth={1.75} />],
   ['compare', 'Compare', <GitCompareArrows size={16} strokeWidth={1.75} />],
@@ -403,6 +405,7 @@ export default function App() {
           <div className="min-h-0 flex-1" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             <Suspense fallback={<div className="flex h-full items-center justify-center text-dense text-muted">Loading workspace…</div>}>
               {tab === 'preview' && <PreviewPane />}
+              {tab === 'edit' && <EditPane />}
               {tab === 'code' && <CodePane />}
               {tab === 'replay' && <ReplayPane />}
               {tab === 'compare' && <ComparePane />}
