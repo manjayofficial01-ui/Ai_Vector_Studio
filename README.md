@@ -18,6 +18,10 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 |---|---|
 | ![Code view](docs/product/live-test/code.png) | ![Responsive](docs/product/live-test/responsive.png) |
 
+| Interactive editor |
+|---|
+| ![Interactive editor](docs/product/live-test/edit.png) |
+
 ## Features
 
 - **Image ingestion** — PNG, JPEG, WebP, BMP and TIFF; signature validation, EXIF handling, pixel/size limits, drag-and-drop, clipboard paste and procedural samples.
