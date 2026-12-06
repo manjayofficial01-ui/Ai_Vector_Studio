@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -11,11 +12,12 @@ from defusedxml.common import DefusedXmlException
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
-from app.config import settings
+from app.config import is_hosted, settings
 from app.core.errors import NotFoundError, RateLimitError, ValidationError
 from app.core.batches import build_batch_zip, refresh_batch, start_batch
 from app.core.events import Event
 from app.core.jobs import (
+    CANCELS,
     cancel_job,
     get_broker,
     has_broker,
@@ -27,6 +29,7 @@ from app.core.ids import new_id
 from app.db import repository as repo
 from app.engines.assurance import assure
 from app.engines.exporting import build_export
+from app.engines.generation import run_generation
 from app.engines.fidelity import compare
 from app.engines.ingestion import ingest_image
 from app.engines.optimization import optimize
@@ -75,6 +78,10 @@ from app.models.schemas import (
 )
 
 router = APIRouter(prefix=settings.api_prefix)
+
+# Serverless SSE streams start their generation inline. This set prevents a
+# reconnecting EventSource from launching the same job twice in one instance.
+_HOSTED_STARTED: set[str] = set()
 
 
 def _generation_out(row: dict[str, Any]) -> GenerationOut:
@@ -346,7 +353,11 @@ async def create_generation(payload: GenerationCreate) -> GenerationOut:
             }
         )
         await repo.update_generation(generation_id, {"status": "queued"})
-        start_job(generation_id)
+        # On serverless hosting a fire-and-forget task can be frozen as soon as
+        # this response ends. The SSE stream starts the work inside its own
+        # long-lived request instead (see generation_events).
+        if not is_hosted():
+            start_job(generation_id)
     except BaseException:
         release_slot()
         raise
@@ -490,19 +501,48 @@ async def generation_events(
         after_seq = 0
 
     async def stream():
-        stored = await repo.get_events(generation_id, after_seq)
-        last_sent = after_seq
-        for item in stored:
-            last_sent = max(last_sent, item["seq"])
-            yield Event.from_wire(item).to_sse()
-        if has_broker(generation_id):
-            broker = get_broker(generation_id)
-            async for event in broker.stream(last_sent):
-                if event.type == "heartbeat":
-                    yield ": keepalive\n\n"
-                    continue
-                last_sent = max(last_sent, event.seq)
-                yield event.to_sse()
+        task: asyncio.Task[None] | None = None
+        if (
+            is_hosted()
+            and generation_id not in _HOSTED_STARTED
+            and not has_broker(generation_id)
+        ):
+            record = await repo.get_generation(generation_id)
+            if record is not None and record.get("status") == "queued":
+                _HOSTED_STARTED.add(generation_id)
+                broker = get_broker(generation_id)
+                cancel_event = asyncio.Event()
+                CANCELS[generation_id] = cancel_event
+
+                async def run_inline() -> None:
+                    try:
+                        await run_generation(generation_id, broker, cancel_event)
+                    except Exception as exc:  # pragma: no cover - defensive
+                        broker.emit("generation.failed", {"message": str(exc)[:400]})
+                        broker.finish()
+
+                # Keep the work inside this request: serverless hosts may freeze
+                # fire-and-forget tasks as soon as the POST response is sent.
+                task = asyncio.create_task(run_inline())
+        try:
+            stored = await repo.get_events(generation_id, after_seq)
+            last_sent = after_seq
+            for item in stored:
+                last_sent = max(last_sent, item["seq"])
+                yield Event.from_wire(item).to_sse()
+            if has_broker(generation_id):
+                broker = get_broker(generation_id)
+                async for event in broker.stream(last_sent):
+                    if event.type == "heartbeat":
+                        yield ": keepalive\n\n"
+                        continue
+                    last_sent = max(last_sent, event.seq)
+                    yield event.to_sse()
+        finally:
+            if task is not None:
+                CANCELS.pop(generation_id, None)
+                _HOSTED_STARTED.discard(generation_id)
+                release_slot()
 
     return StreamingResponse(
         stream(),

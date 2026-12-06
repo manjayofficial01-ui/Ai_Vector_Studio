@@ -9,6 +9,11 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _hosted_environment() -> bool:
+    """True when running on Vercel or an explicitly hosted deployment."""
+    return os.getenv("VERCEL") == "1" or os.getenv("VECTOR_STUDIO_HOSTED") == "1"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
@@ -16,12 +21,24 @@ class Settings(BaseSettings):
 
     app_name: str = "Ai_Vector_Studio"
     api_prefix: str = "/api/v1"
-    data_dir: Path = Field(default=Path("data"))
-    database_path: Path = Field(default=Path("data/vector-studio.db"))
+    # Serverless filesystems are read-only except /tmp. Keep the desktop and
+    # Docker defaults unchanged; hosted deployments get an ephemeral /tmp store.
+    data_dir: Path = Field(
+        default_factory=lambda: Path("/tmp/ai-vector-studio-data")
+        if _hosted_environment()
+        else Path("data")
+    )
+    database_path: Path = Field(
+        default_factory=lambda: Path("/tmp/ai-vector-studio-data/vector-studio.db")
+        if _hosted_environment()
+        else Path("data/vector-studio.db")
+    )
 
     max_upload_bytes: int = 32 * 1024 * 1024
     max_pixels: int = 100_000_000
-    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    allowed_origins: list[str] = Field(
+        default_factory=lambda: ["*"] if _hosted_environment() else ["http://localhost:5173"]
+    )
 
     # API authentication. The desktop shell generates a per-launch token and
     # passes it as API_TOKEN; hosted deployments must set their own token.
@@ -75,6 +92,11 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def is_hosted() -> bool:
+    """Runtime check shared by routing and generation code."""
+    return _hosted_environment()
 
 
 def load_env_references() -> None:

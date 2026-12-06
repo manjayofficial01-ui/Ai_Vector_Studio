@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api.v1 import router
-from app.config import settings
+from app.config import is_hosted, settings
 from app.core.errors import AppError, app_error_handler
 from app.core.security import SecurityMiddleware
 from app.core.secrets import migrate_plaintext_keys
@@ -78,11 +78,14 @@ async def public_config() -> dict[str, object]:
 # Web deployments can omit the variable and use the adjacent frontend/dist.
 import os
 
-_static_override = os.getenv("VECTOR_STUDIO_STATIC_DIR")
-_dist = (
-    Path(_static_override)
-    if _static_override
-    else Path(__file__).resolve().parents[2] / "frontend" / "dist"
-)
-if _dist.is_dir():
-    app.mount("/", StaticFiles(directory=str(_dist), html=True), name="spa")
+# On Vercel the Vite service serves the UI. Mounting a local dist here would
+# shadow API routes inside the backend service.
+if not is_hosted():
+    _static_override = os.getenv("VECTOR_STUDIO_STATIC_DIR")
+    _dist = (
+        Path(_static_override)
+        if _static_override
+        else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    )
+    if _dist.is_dir():
+        app.mount("/", StaticFiles(directory=str(_dist), html=True), name="spa")

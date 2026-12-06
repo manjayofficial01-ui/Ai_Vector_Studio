@@ -1,0 +1,36 @@
+# Local dependencies and build output are reinstalled/rebuilt by Vercel.
+frontend/node_modules
+frontend/dist
+frontend/release
+frontend/release-*
+frontend/electron
+frontend/assets
+frontend/tsconfig.tsbuildinfo
+
+# Local Python environment, packaged binaries, data and test fixtures.
+backend/.venv
+backend/runtime
+backend/runtime-test-data
+backend/data
+backend/tests
+backend/.pytest_cache
+**/__pycache__
+**/*.pyc
+backend/vector_studio_backend.egg-info
+
+# Workspace files that have no place in the deployed app.
+.git
+.workbuddy-ai
+.agents
+.zcode
+.freebuff
+.mcp.json
+.pytest_cache
+.env
+.env.*
+data
+docs
+mcp-config
+ARCHITECTURE.md
+Dockerfile.*
+docker-compose.yml

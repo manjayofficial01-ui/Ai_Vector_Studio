@@ -1,0 +1,14 @@
+fastapi==0.115.6
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-multipart==0.0.20
+Pillow==11.1.0
+defusedxml==0.7.1
+httpx==0.28.1
+aiosqlite==0.20.0
+numpy==2.2.1
+cryptography==44.0.0
+ezdxf==1.4.1
+reportlab==4.2.5
+svglib==1.5.1
+resvg-py==0.5.0

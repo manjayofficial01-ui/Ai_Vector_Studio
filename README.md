@@ -6,6 +6,8 @@ Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. 
 ![Version](https://img.shields.io/badge/version-0.3.8-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
+> **Try it online:** [ai-vector-studio-web.vercel.app](https://ai-vector-studio-web.vercel.app) — the full workspace running in your browser with the built-in deterministic tracer. The hosted demo uses ephemeral storage, so projects, uploads and provider settings are not persisted across function restarts. For private providers and durable data, run the desktop app or the self-hosted stack.
+
 ![Ai_Vector_Studio workspace](docs/product/live-test/workspace.png)
 
 ## Screenshots
@@ -199,6 +201,21 @@ npm run electron:build -- --config.directories.output=release-0.2.0 --win nsis
 - Renders verified at exact viewports — 1440×900, 1536×900, 1280×900, 1024×900, 768×1024, 500×900, 375×812 and 320×800. At 375 and 320 the document and body scroll widths equal the viewport, so there is no page-level horizontal overflow.
 - Windows NSIS installer 0.3.8 built (`Ai_Vector_Studio Setup 0.3.8.exe`, 154,742,230 bytes, unsigned); the bundled backend answers `/health` with version 0.3.8 and `/api/v1/export` answers 200. Every save entry point (quick Download SVG button and the Export menu) opens the native dialog with the full format list (SVG, SVGZ, PDF, EPS, DXF, ASE, PNG, JPEG, WebP, TIFF, BMP, PSD, ICO, TXT, JSON) and re-encodes when the type changes. Frontend bundle cleaned: stable asset names prevent stale chunks from accumulating (23 MB of dead bundles removed from the installer). Frontend 89 tests pass.
 - Real local-runtime generation (live Ollama/LM Studio), clean-machine install/launch, code signing, screen-reader output and Docker runtime remain unverified.
+
+## Web deployment (Vercel)
+
+`vercel.json` defines two Vercel Services: the Vite frontend (`frontend/`) and the FastAPI backend (`backend/`). Requests to `/api/*` and `/health` route to the Python service; everything else goes to the static site. `backend/requirements.txt` pins the serverless dependencies and `.vercelignore` keeps local virtualenvs, packaged Python runtimes, release installers and test data out of the upload.
+
+Production environment variables:
+
+| Variable | Purpose |
+|---|---|
+| `API_TOKEN` | Server-side API token required by `SecurityMiddleware` |
+| `VITE_PUBLIC_API_TOKEN` | Same token, injected into the browser build for the public demo |
+| `DATA_DIR` | Writable data root — use `/tmp/...` on serverless |
+| `ALLOWED_ORIGINS` | JSON array of allowed browser origins |
+
+Deploy with `vercel --prod` from the repository root. The public demo uses ephemeral `/tmp` storage, so projects, uploaded images, generations and provider settings are reset when serverless instances recycle. The desktop app and the Docker stack remain the durable, private options.
 
 ## Author / Publisher
 
