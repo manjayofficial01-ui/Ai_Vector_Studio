@@ -12,9 +12,11 @@ vision image block.
 
 ## Layout
 
-- `app.json` — immutable slug + store listing metadata
+- `app.json` — immutable slug + store listing metadata (including `logo_file`)
+- `assets/logo.png` — store listing icon; uploaded by `anna-app apps sync-meta`
 - `manifest.json` — schema 4, single `main` view, entry `index.html`
 - `bundle/` — static SPA (SDK ESM import, no external scripts)
+- `bundle/icon.svg` — in-app view icon
 - `fixtures/replies.jsonl` — deterministic mock LLM reply for offline dev
 
 ## Develop
@@ -35,3 +37,6 @@ anna-app apps submit-review          # human confirmation required
 anna-app apps release 0.1.0          # after admin approval
 anna-app apps status ai-vector-studio
 ```
+
+`sync-meta` uploads `assets/logo.png` from `app.json`'s `logo_file`. If the CLI
+does not pick it up, run `anna-app apps sync-meta --logo assets/logo.png`.

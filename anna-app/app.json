@@ -4,6 +4,7 @@
   "tagline": "Turn any image into editable SVG with Anna's AI — no API key needed.",
   "description": "Upload a raster image and let Anna's built-in vision model trace it into clean, editable SVG. Preview the vector, edit the source, tune the style, export SVG or PNG, and send the result back to chat. Everything runs inside Anna using your existing AI quota — no external account or API key.",
   "category": "creative",
+  "logo_file": "assets/logo.png",
   "homepage_url": "https://github.com/manjayofficial01-ui/Ai_Vector_Studio",
   "support_url": "https://github.com/manjayofficial01-ui/Ai_Vector_Studio/issues"
 }

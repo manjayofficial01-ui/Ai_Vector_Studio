@@ -40,6 +40,7 @@ Thumbs.db
 
 # Internal workspace data
 .workbuddy-ai/
+.playwright-cli/
 frontend/release-ai-0.2.0*/
 .vercel
 .env*
