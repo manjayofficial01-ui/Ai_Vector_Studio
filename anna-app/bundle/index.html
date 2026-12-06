@@ -14,7 +14,7 @@
           <span class="brand-mark" aria-hidden="true">◈</span>
           <div>
             <div class="brand-name">AI Vector Studio</div>
-            <div class="brand-sub">powered by Anna's AI</div>
+            <div class="brand-sub">powered by Anna's AI · no API key</div>
           </div>
         </div>
         <div class="top-actions">
@@ -24,33 +24,87 @@
       </header>
 
       <main class="workspace">
-        <section class="panel left" aria-label="Input and settings">
+        <section class="panel left" aria-label="Input and generation settings">
           <div class="panel-block">
             <h2>Source image</h2>
             <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop or choose an image">
               <div class="drop-icon">⬆</div>
               <p><strong>Drop an image</strong> or click to browse</p>
-              <p class="muted">PNG · JPEG · WebP · GIF · BMP</p>
+              <p class="muted">PNG · JPEG · WebP · GIF · BMP · paste with Ctrl+V</p>
               <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden />
             </div>
             <div class="source-preview hidden" id="sourcePreviewWrap">
               <img id="sourcePreview" alt="Source image preview" />
+              <div class="source-meta" id="sourceMeta"></div>
               <button class="link-btn" id="clearImage">Remove</button>
             </div>
-            <button class="ghost-btn" id="sampleBtn">Use a sample shape</button>
+            <div class="sample-row" id="sampleRow" aria-label="Sample images">
+              <button class="ghost-btn sample-btn" data-sample="0">Sample 1</button>
+              <button class="ghost-btn sample-btn" data-sample="1">Sample 2</button>
+              <button class="ghost-btn sample-btn" data-sample="2">Sample 3</button>
+              <button class="ghost-btn sample-btn" data-sample="3">Sample 4</button>
+            </div>
           </div>
 
           <div class="panel-block">
             <h2>Vectorize</h2>
             <label class="field-label" for="mode">Mode</label>
             <select id="mode">
-              <option value="auto">Auto</option>
+              <option value="auto">Auto — faithful, clean vector</option>
               <option value="precision">Precision trace</option>
               <option value="illustration">Illustration</option>
               <option value="photo">Photo-like</option>
             </select>
+
             <label class="field-label" for="prompt">Instruction</label>
             <textarea id="prompt" rows="3" placeholder="e.g. flat minimal logo, 3 colors, smooth curves"></textarea>
+
+            <button class="disclosure" id="advancedToggle" aria-expanded="false" aria-controls="advancedSettings">
+              <span>Advanced artifact contract</span><span id="advancedChevron">▾</span>
+            </button>
+            <div class="advanced hidden" id="advancedSettings">
+              <label class="field-label" for="detail">Detail preservation</label>
+              <select id="detail">
+                <option value="balanced">Balanced</option>
+                <option value="minimal">Minimal</option>
+                <option value="maximum">Maximum</option>
+              </select>
+
+              <label class="field-label" for="colorCount">Colour count</label>
+              <select id="colorCount">
+                <option value="unlimited">Unlimited</option>
+                <option value="2">At most 2</option>
+                <option value="4">At most 4</option>
+                <option value="8">At most 8</option>
+                <option value="16">At most 16</option>
+              </select>
+
+              <label class="field-label" for="curvePolicy">Curve policy</label>
+              <select id="curvePolicy">
+                <option value="auto">Auto</option>
+                <option value="smooth">Smooth Bézier</option>
+                <option value="polygon">Straight lines only</option>
+              </select>
+
+              <label class="field-label" for="background">Background</label>
+              <select id="background">
+                <option value="match">Match reference</option>
+                <option value="transparent">Transparent</option>
+                <option value="white">White</option>
+              </select>
+
+              <label class="field-label" for="palette">Brand palette (optional)</label>
+              <input id="palette" type="text" placeholder="#2563eb, #f472b6" />
+
+              <label class="field-label" for="continuation">Continuation takes: <span id="continuationValue">3</span></label>
+              <input id="continuation" type="range" min="1" max="4" value="3" />
+
+              <label class="check-row">
+                <input type="checkbox" id="accessible" checked />
+                <span>Accessible SVG (title, description, ARIA)</span>
+              </label>
+            </div>
+
             <button class="primary-btn" id="generateBtn" disabled>Generate SVG</button>
             <p class="status" id="status">Choose an image to begin.</p>
           </div>
@@ -61,11 +115,15 @@
           </div>
         </section>
 
-        <section class="panel right" aria-label="Result">
+        <section class="panel right" aria-label="Result workspace">
           <div class="tabs" role="tablist">
             <button class="tab active" data-tab="preview" role="tab" aria-selected="true">Preview</button>
+            <button class="tab" data-tab="compare" role="tab" aria-selected="false">Compare</button>
+            <button class="tab" data-tab="layers" role="tab" aria-selected="false">Layers</button>
             <button class="tab" data-tab="code" role="tab" aria-selected="false">Code</button>
+            <button class="tab" data-tab="log" role="tab" aria-selected="false">Run log</button>
           </div>
+
           <div class="tab-panel" id="panel-preview">
             <div class="canvas-wrap" id="canvasWrap">
               <div class="empty-state" id="emptyState">
@@ -76,20 +134,90 @@
             </div>
             <div class="result-actions">
               <button class="ghost-btn" id="copyBtn" disabled>Copy SVG</button>
-              <button class="ghost-btn" id="downloadBtn" disabled>Download SVG</button>
+              <select id="exportFormat" class="compact-select" aria-label="Export format">
+                <option value="svg">SVG</option>
+                <option value="compact">Compact SVG</option>
+                <option value="png">PNG</option>
+                <option value="project">Project JSON</option>
+              </select>
+              <button class="ghost-btn" id="exportBtn" disabled>Export</button>
               <button class="ghost-btn" id="chatBtn" disabled>Share to chat</button>
               <button class="ghost-btn" id="saveBtn" disabled>Save output</button>
             </div>
-            <div class="cert" id="cert"></div>
+            <div class="certificate" id="cert"></div>
           </div>
+
+          <div class="tab-panel hidden" id="panel-compare">
+            <div class="toolbar">
+              <div class="segmented" id="compareModes" aria-label="Comparison mode">
+                <button class="seg active" data-compare="side">Side</button>
+                <button class="seg" data-compare="slider">Slider</button>
+                <button class="seg" data-compare="overlay">Overlay</button>
+                <button class="seg" data-compare="difference">Difference</button>
+              </div>
+              <button class="ghost-btn" id="analyzeBtn" disabled>Analyze fidelity</button>
+            </div>
+            <label class="field-label hidden" id="sliderLabel" for="compareSlider">Comparison position</label>
+            <input class="hidden" id="compareSlider" type="range" min="0" max="100" value="50" />
+            <div class="compare-stage" id="compareStage">
+              <p class="muted">Generate an SVG to compare it with the source image.</p>
+            </div>
+            <div class="compare-metrics" id="compareMetrics"></div>
+          </div>
+
+          <div class="tab-panel hidden" id="panel-layers">
+            <div class="toolbar">
+              <button class="ghost-btn" id="undoLayerBtn" disabled>Undo</button>
+              <button class="ghost-btn" id="redoLayerBtn" disabled>Redo</button>
+              <button class="ghost-btn" id="deleteLayerBtn" disabled>Delete</button>
+              <button class="ghost-btn" id="duplicateLayerBtn" disabled>Duplicate</button>
+              <button class="ghost-btn" id="moveUpBtn" disabled>Move up</button>
+              <button class="ghost-btn" id="moveDownBtn" disabled>Move down</button>
+            </div>
+            <div class="layers-body">
+              <div class="layer-list" id="layerList"><p class="muted">No layers yet.</p></div>
+              <div class="properties" id="properties">
+                <p class="muted">Select a layer to edit its paint.</p>
+              </div>
+            </div>
+          </div>
+
           <div class="tab-panel hidden" id="panel-code">
-            <textarea id="codeEditor" spellcheck="false" aria-label="SVG source code"></textarea>
+            <div class="toolbar">
+              <button class="ghost-btn" id="formatBtn" disabled>Format</button>
+              <button class="ghost-btn" id="findToggleBtn">Find / replace</button>
+              <button class="ghost-btn" id="copyCodeBtn" disabled>Copy</button>
+              <span class="validation" id="validation">No document</span>
+            </div>
+            <div class="find-row hidden" id="findRow">
+              <input id="findInput" type="text" placeholder="Find" aria-label="Find" />
+              <input id="replaceInput" type="text" placeholder="Replace" aria-label="Replace" />
+              <button class="ghost-btn" id="replaceBtn">Replace all</button>
+            </div>
+            <textarea id="codeEditor" spellcheck="false" aria-label="SVG source code" disabled></textarea>
             <div class="result-actions">
               <button class="primary-btn" id="applyBtn" disabled>Apply changes</button>
+              <button class="ghost-btn" id="codeUndoBtn" disabled>Undo</button>
+              <button class="ghost-btn" id="codeRedoBtn" disabled>Redo</button>
+              <span class="muted" id="dirtyIndicator"></span>
             </div>
+          </div>
+
+          <div class="tab-panel hidden" id="panel-log">
+            <div class="toolbar">
+              <button class="ghost-btn" id="copyRawBtn" disabled>Copy raw output</button>
+              <span class="muted" id="runSummary">No runs yet.</span>
+            </div>
+            <div class="run-log" id="runLog"><p class="muted">Run stages and timings will appear here.</p></div>
+            <pre class="raw-output hidden" id="rawOutput"></pre>
           </div>
         </section>
       </main>
+
+      <footer class="statusbar">
+        <span id="footerStatus">Ready</span>
+        <span id="footerStats"></span>
+      </footer>
     </div>
   </body>
 </html>
