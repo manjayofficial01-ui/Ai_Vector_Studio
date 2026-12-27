@@ -2,7 +2,7 @@
 
 Ai_Vector_Studio is a local-first, model-agnostic AI image-to-vector workspace. Upload a raster image, stream editable SVG from any configured multimodal model, inspect and edit layers, compare fidelity, replay generation, and export production-ready vector files with measured palettes and provenance.
 
-![License](https://img.shields.io/badge/license-MIT-green)
+![License](https://img.shields.io/badge/license-MITNC--1.0-green)
 ![Version](https://img.shields.io/badge/version-0.3.8-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 [![Live demo](https://img.shields.io/badge/live-demo-0b7285)](https://ai-vector-studio-web.vercel.app)
@@ -229,6 +229,6 @@ Website: [github.com/manjayofficial01-ui/Ai_Vector_Studio](https://github.com/ma
 
 ## License
 
-Released under the **MIT License**. See [LICENSE](LICENSE).
+Released under the **MITNC-1.0 License**. See [LICENSE](LICENSE).
 
 Copyright © 2026 Manjay Dongol.
